@@ -1,0 +1,24 @@
+{
+  "model": "gpt-6-astra",
+  "messages": [
+    {
+      "role": "developer",
+      "content": "请用简短的中文回答。"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "请用一句话描述这张图片。"
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "https://platform.claude.com/docs/images/vision-example.jpg"
+          }
+        }
+      ]
+    }
+  ]
+}

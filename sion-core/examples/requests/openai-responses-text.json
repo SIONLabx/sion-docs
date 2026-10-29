@@ -1,0 +1,5 @@
+{
+  "model": "gpt-6-astra",
+  "instructions": "请用简短的中文回答。",
+  "input": "用一句话解释什么是 SDK。"
+}

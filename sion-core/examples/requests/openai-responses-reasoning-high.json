@@ -1,0 +1,18 @@
+{
+  "model": "gpt-6-astra",
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "一个长方形的周长是30厘米，长比宽多3厘米。求它的面积，并简要说明计算过程。"
+        }
+      ]
+    }
+  ],
+  "reasoning": {
+    "effort": "high"
+  },
+  "max_output_tokens": 8192
+}

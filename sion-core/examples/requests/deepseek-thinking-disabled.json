@@ -1,0 +1,13 @@
+{
+  "model": "deepseek-flash",
+  "messages": [
+    {
+      "role": "user",
+      "content": "请用一句话解释什么是SDK。"
+    }
+  ],
+  "thinking": {
+    "type": "disabled"
+  },
+  "max_tokens": 1024
+}

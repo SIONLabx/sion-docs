@@ -1,0 +1,14 @@
+{
+  "model": "deepseek-flash",
+  "messages": [
+    {
+      "role": "user",
+      "content": "一个长方形的周长是30厘米，长比宽多3厘米。求它的面积，并简要说明计算过程。"
+    }
+  ],
+  "thinking": {
+    "type": "enabled"
+  },
+  "reasoning_effort": "high",
+  "max_tokens": 8192
+}

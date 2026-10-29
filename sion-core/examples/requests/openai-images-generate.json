@@ -1,0 +1,6 @@
+{
+  "model": "gpt-image-2.5-sunburst",
+  "prompt": "一只橘猫坐在窗台上看雨，水彩插画，正方形构图。",
+  "size": "1024x1024",
+  "output_format": "png"
+}

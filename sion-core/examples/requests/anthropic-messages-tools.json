@@ -1,0 +1,33 @@
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 1024,
+  "system": "请根据工具结果回答，不要编造天气。",
+  "messages": [
+    {
+      "role": "user",
+      "content": "查询杭州现在的天气。"
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_weather",
+      "description": "查询指定城市当前的天气。",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "城市名称，例如杭州。"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tool_choice": {
+    "type": "auto"
+  }
+}

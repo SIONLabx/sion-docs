@@ -1,0 +1,27 @@
+{
+  "model": "gpt-6-astra",
+  "instructions": "请根据工具结果回答，不要编造天气。",
+  "input": "查询杭州现在的天气。",
+  "tools": [
+    {
+      "type": "function",
+      "name": "get_weather",
+      "description": "查询指定城市当前的天气。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "城市名称，例如杭州。"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "additionalProperties": false
+      },
+      "strict": true
+    }
+  ],
+  "tool_choice": "auto"
+}

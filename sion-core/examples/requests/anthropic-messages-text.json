@@ -1,0 +1,11 @@
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 1024,
+  "system": "请用简短的中文回答。",
+  "messages": [
+    {
+      "role": "user",
+      "content": "用一句话解释什么是 SDK。"
+    }
+  ]
+}

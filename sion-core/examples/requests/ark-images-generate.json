@@ -1,0 +1,8 @@
+{
+  "model": "doubao-seedream-5-0-pro-260628",
+  "prompt": "一只橘猫坐在窗台上看雨，水彩插画，正方形构图。",
+  "size": "2K",
+  "output_format": "png",
+  "response_format": "url",
+  "watermark": true
+}
