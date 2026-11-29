@@ -230,7 +230,7 @@ Resolve 可以仍然返回 `(Target, error)`，无需把返回类型改成 `*aie
 
 测试关注调用方能观察到的类型、字段、原因链和原值，不用一整段固定英文文案代替行为断言。摘要可以检查是否包含 Op 和必要字段，避免标点调整导致所有测试失效。
 
-先运行 `go test ./ai/aierr` 验证新 package；Resolve 接入并可编译后运行 `go test ./ai/provider` 和 `go test ./...`。记录是独立错误类型测试、Resolve 集成验证还是全仓编译检查，不因为一种通过就宣称另外两种已经完成。
+先运行 `go test ./ai/aierr` 验证新 package；Resolve 接入并可编译后运行 `go test ./ai/provider` 和 `go test ./...`。T04 的 `target_test.go` 已在功能验收通过后按用户要求删除，当前 `ai/provider` 无测试文件；迁移 Resolve 时若要复测成功、路由、地址和请求头行为，需要重新写公开 Resolve 的行为测试。记录是独立错误类型测试、Resolve 集成验证还是全仓编译检查，不因为一种通过就宣称另外两种已经完成。
 
 ## 与后续任务的分工
 

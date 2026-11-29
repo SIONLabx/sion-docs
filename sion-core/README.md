@@ -16,6 +16,8 @@
 
 ## 当前状态
 
+2026-11-29，T04 目标解析在 `7b8b0f5` 通过本地功能验收，理解核对待完成；临时行为测试按用户要求在验证通过后删除。下一项开发任务为 E01 统一错误契约。[T04 验收记录](tasks/T04-provider-target.md#本次功能验收记录)
+
 2026-10-29：已确认 sion-core 定位为通用 Go SDK，接入 DeepSeek、火山方舟、第三方 Coding Plan 等入口；首版只覆盖文本和图片，模型名保持可配置。补充明确 OpenAI 与 Anthropic 协议兼容要求，目录按 Chat Completions、Responses、Messages、OpenAI Images 与方舟图片生成分别组织实现。
 
 目录采用 ai / agent 两个顶层功能目录，仍是一个 Go module。ai.Client、ai/chat、ai/images、共享表示、入口配置与协议实现共同组成模型调用层；agent 使用统一模型契约组织工具循环。Client、预设和默认协议装配移入 ai，项目根目录保留模块配置与文档。普通调用无需模型注册，具体 Go 签名尚未冻结。
@@ -41,8 +43,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一步：T04 从入口配置解析一次调用目标](tasks/T04-provider-target.md)
-- [T04 之后的独立任务：E01，手写 SDK 统一错误契约](tasks/E01-unified-errors.md)
+- [下一项开发任务 · E01 统一错误契约](tasks/E01-unified-errors.md)
+- [已通过功能验收的 T04 目标解析](tasks/T04-provider-target.md#本次功能验收记录)
 - [统一错误处理：成熟 Go SDK 参考与推荐方案](error-handling.md)
 - [已验证的 T03：请求、响应与非致命诊断](tasks/T03-request-response.md)
 - [T02：统一用量，已实现、待行为验收](tasks/T02-usage.md)

@@ -2,7 +2,7 @@
 
 # T04：从入口配置解析一次调用目标
 
-状态：手写实现中，尚未验收。前置任务：[T03：请求与完整结果](T03-request-response.md)，实现已提交并推送为 `5fae0a6`。所属阶段：[第一条文本调用，T01—T09](01-first-chat.md)。更新于 2026-11-08。T02 的完整行为验收仍保留为待办，本任务不会将它自动标为完成。
+**功能验收通过，理解核对待完成。** 验收基线为 `sion-core` 提交 `7b8b0f5`。前置任务：[T03：请求与完整结果](T03-request-response.md)，实现已提交并推送为 `5fae0a6`。所属阶段：[第一条文本调用，T01—T09](01-first-chat.md)。更新于 2026-11-29。临时行为测试按用户要求在验证通过后删除。T02 的行为验收仍为独立待办。
 
 2026-11-08 范围确认：T04 只完成入口配置与目标解析，沿用现有 fmt.Errorf / errors.Join 表达错误并汇总独立问题，不要求创建 aierr 或结构化错误类型。统一错误契约单独放入 [E01：独立实现 SDK 统一错误契约](E01-unified-errors.md)，在 T04 功能与验收完成后实施；缺少这些新类型不影响 T04 验收。
 
@@ -236,9 +236,29 @@ Auth 非 nil 时，先校验 HeaderName、Prefix、Value，再检查 Headers 中
 | 同一模型在两个入口配置不同协议 | 各自返回对应路由，模型名不参与选择 |
 | 成功与失败路径 | Provider、Routes、Auth、Headers 和模型原值都不被修改；不访问网络 |
 
-行为测试放在 ai/provider，例如 target_test.go。本任务不需要真实 API Key、不访问真实模型，也不需要先运行本地 HTTP 服务。测试应通过公开 Resolve 检查结果与输入独立性，避免只检查结构体是否能赋值。
+行为测试曾放在 ai/provider/target_test.go，通过公开 Resolve 检查结果与输入独立性。本任务不需要真实 API Key、不访问真实模型，也不需要先运行本地 HTTP 服务。
 
-实现后的检查命令为 `go test ./ai/provider` 和 `go test ./...`。没有行为测试时，只能记录编译通过，不能把整个 T04 标为验收完成。
+验收当时的检查命令为 `go test ./ai/provider` 和 `go test ./...`。没有行为测试时，只能记录编译通过，不能把整个 T04 标为验收完成。该文件已在验证通过后按用户要求删除；当前工作树以 `go test ./...` 确认编译，历史测试源码见提交 `7b8b0f5`。
+
+## 本次功能验收记录
+
+2026-11-29 在 `sion-core/main` 的 `7b8b0f5` 上逐项核对了上表 19 个场景。下列测试均从公开的 `provider.Resolve` 入口调用。[当时的行为测试源码](https://github.com/SIONLabx/sion-core/blob/7b8b0f59896161c94aea7bfa121f0c3af237ec61/ai/provider/target_test.go)
+
+| 核对内容 | 观察结果 |
+|---|---|
+| 模型、操作与路由 | 未注册模型及其首尾空白原样保留。同一模型配置在两个入口时，分别得到各自路由的协议和端点。空参数、缺失路由和空协议均定位到对应字段。 |
+| 端点地址 | 六组拼接样例得到预期地址，包括保留 `/v1` 和 `/api/v3`。非法 BaseURL、绝对路由、查询串、片段及编码后的点路径段均返回配置错误。 |
+| 认证与请求头 | Bearer 和无前缀认证产生预期值。普通头之间、普通头与认证头之间的大小写冲突均被检出，包含头名有内部空格的回归样例。 |
+| 配置隔离与失败结果 | 每次调用得到可独立修改的头 map 和值切片。失败返回零值 Target，多个独立问题可一次定位，错误文本未包含测试凭证。 |
+
+在源码仓库根目录复验：
+
+- 保留临时测试时，`go test ./ai/provider -cover -count=1 -v` 通过，语句覆盖率为 99.0%。
+- 当时 `go test ./... -count=1` 和 `go vet ./...` 均通过。
+
+经用户明确授权，验证通过后删除 `ai/provider/target_test.go`。删除后再次执行 `go test ./... -count=1`，`ai/provider` 无测试文件，全仓编译检查通过。
+
+验收范围为本地配置解析。下一项开发任务是 [E01 统一错误契约](E01-unified-errors.md)。
 
 ## 与后续任务怎样衔接
 
@@ -267,8 +287,4 @@ Auth 非 nil 时，先校验 HeaderName、Prefix、Value，再检查 Headers 中
 
 ## 完成条件与理解核对
 
-交付你手写的配置类型、Target、Resolve 和行为验收结果；没有网络调用。文档完成不等于 T04 功能完成，本次不创建 Go 源码或测试文件。
-
 审阅时尝试解释：为什么入口与模型分开？为什么 Protocol 放在 Route？Provider 与 Target 的寿命有什么不同？Headers 为什么要复制两层？为什么 Resolve 不处理默认入口？这些问题作为学习核对保留，不预先标为已掌握。
-
-现在先做第一步：只在 provider.go 定义 Operation、Protocol、Provider、Route、Auth，并组装上面的本地入口配置。写完后再进入 Target 和 Resolve。
