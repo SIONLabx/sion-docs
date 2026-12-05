@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-11-29，T04 目标解析在 `7b8b0f5` 通过本地功能验收，理解核对待完成；临时行为测试按用户要求在验证通过后删除。下一项开发任务为 E01 统一错误契约。[T04 验收记录](tasks/T04-provider-target.md#本次功能验收记录)
+2026-12-05，E01 的公共错误类型与 Resolve 迁移在 `66d87ec` 完成，理解核对待完成；单测按用户要求在提交前删除。下一项开发任务为 T05 协议和 HTTP 契约。[E01 实现记录](tasks/E01-unified-errors.md#本次实现记录)
+
+2026-11-29，T04 目标解析在 `7b8b0f5` 通过本地功能验收，理解核对待完成；临时行为测试按用户要求在验证通过后删除。[T04 验收记录](tasks/T04-provider-target.md#本次功能验收记录)
 
 2026-10-29：已确认 sion-core 定位为通用 Go SDK，接入 DeepSeek、火山方舟、第三方 Coding Plan 等入口；首版只覆盖文本和图片，模型名保持可配置。补充明确 OpenAI 与 Anthropic 协议兼容要求，目录按 Chat Completions、Responses、Messages、OpenAI Images 与方舟图片生成分别组织实现。
 
@@ -43,7 +45,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · E01 统一错误契约](tasks/E01-unified-errors.md)
+- [下一项开发任务 · T05 协议接口与 HTTP 契约](tasks/01-first-chat.md)
+- [已完成公共类型与 Resolve 迁移的 E01](tasks/E01-unified-errors.md#本次实现记录)
 - [已通过功能验收的 T04 目标解析](tasks/T04-provider-target.md#本次功能验收记录)
 - [统一错误处理：成熟 Go SDK 参考与推荐方案](error-handling.md)
 - [已验证的 T03：请求、响应与非致命诊断](tasks/T03-request-response.md)

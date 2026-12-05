@@ -258,7 +258,7 @@ Auth 非 nil 时，先校验 HeaderName、Prefix、Value，再检查 Headers 中
 
 经用户明确授权，验证通过后删除 `ai/provider/target_test.go`。删除后再次执行 `go test ./... -count=1`，`ai/provider` 无测试文件，全仓编译检查通过。
 
-验收范围为本地配置解析。下一项开发任务是 [E01 统一错误契约](E01-unified-errors.md)。
+验收范围为本地配置解析。当时的下一项开发任务是 [E01 统一错误契约](E01-unified-errors.md)；该任务的公共类型与 Resolve 迁移已在 2026-12-05 提交 `66d87ec` 完成。
 
 ## 与后续任务怎样衔接
 

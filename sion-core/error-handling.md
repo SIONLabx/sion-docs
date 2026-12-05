@@ -193,13 +193,13 @@ FinishReason 继续表达模型如何结束。正常结束、截断、过滤及�
 | `ai/aierr/validation.go` | FieldIssue、ValidationError 及其可读摘要 |
 | `ai/aierr/error.go` | Kind、Error、错误摘要与 Unwrap |
 
-以上文件是建议位置，本次没有创建。依赖关系为 chat / images / usage / provider / api 按需依赖 aierr，aierr 不依赖它们。agent 以后可以检查模型调用传来的这些公共错误，但它自己的工具执行和运行停止语义仍到对应任务定义，不把 ai 的实现层引入 runtime。
+`validation.go` 与 `error.go` 已在 E01 提交 `66d87ec` 创建。依赖关系为 chat / images / usage / provider / api 按需依赖 aierr，aierr 不依赖它们。agent 以后可以检查模型调用传来的这些公共错误，但它自己的工具执行和运行停止语义仍到对应任务定义，不把 ai 的实现层引入 runtime。
 
 这会在 E01 迁移时调整“provider 只依赖标准库”的字面约束：届时允许它额外依赖这个只依赖标准库的公共错误 package；T04 阶段仍使用标准库，其他分层约束保持。T05 原计划放在 ai/api/errors.go 的通用调用错误应由 E01 放到 aierr，api/errors.go 只有真实协议专属职责时再使用，不先增加转发别名或重复类型。
 
 ## 12. 从当前阶段怎样落地
 
-先完成 T04 的目标解析与功能验收，再开始独立任务 E01；不在当前功能任务中同步改造错误体系。建议在 E01 完成后继续 T05。
+T04 的目标解析与 E01 的公共类型、Resolve 迁移已经完成，提交分别为 `7b8b0f5` 与 `66d87ec`。下一步继续 T05。T01—T03 的校验迁移仍按下面的后续步骤单独进行。
 
 | 小步骤 | 本次实现内容 | 验收重点 |
 |---|---|---|

@@ -2,9 +2,9 @@
 
 # E01：独立实现 SDK 统一错误契约
 
-状态：独立任务已细化，待开始。更新于 2026-11-08。前置任务：[T04：解析调用目标](T04-provider-target.md)的功能与验收完成。建议顺序为 T04 → E01 → T05；T04 不依赖本任务，也不以实现 aierr 为验收条件。主线仍为 8 个阶段、47 个任务，另增加本张独立任务卡 E01，不调整原 T 编号。
+状态：公共错误类型与 Resolve 迁移已完成，理解核对待完成。更新于 2026-12-05。实现提交并推送为 `66d87ec`。前置任务：[T04：解析调用目标](T04-provider-target.md)的功能与验收完成。建议顺序为 T04 → E01 → T05；T04 不依赖本任务，也不以实现 aierr 为验收条件。主线仍为 8 个阶段、47 个任务，另增加本张独立任务卡 E01，不调整原 T 编号。
 
-设计依据见 [统一错误处理参考与推荐方案](../error-handling.md)。该文档负责记录成熟 SDK 的证据和取舍，本卡负责说明你现在怎样一步步实现。文档写好不表示公共错误 package 或迁移已经完成。
+设计依据见 [统一错误处理参考与推荐方案](../error-handling.md)。该文档负责记录成熟 SDK 的证据和取舍，本卡负责说明实现步骤。`ai/aierr` 的公共类型和 `provider.Resolve` 的错误表达已在 `66d87ec` 落地。T01—T03 的校验、HTTP 执行和上游错误解析仍按后续任务推进，不把这次完成说成整个 SDK 的错误都已统一。
 
 ## 这次要完成什么
 
@@ -251,6 +251,24 @@ Resolve 可以仍然返回 `(Target, error)`，无需把返回类型改成 `*aie
 
 审阅时尝试解释：FieldIssue 为什么不必实现 error？ValidationError 为什么保存全部 Issues？errors.Join 与字段集合各自适合哪里？Error() 与 Unwrap() 为什么承担不同职责？Op 与 Operation 为什么分开？底层错误被包装后，调用方为什么还可以 As/Is？
 
-完成标准是你手写的公共类型、方法和实际行为验证；理解问题保留为学习核对，不预先标记掌握。本次文档不创建 Go 源码或测试文件，也不提交、推送代码。
+完成标准是公共类型、方法和实际行为验证；理解问题保留为学习核对，不预先标记掌握。
 
-现在先完成第一步：在 validation.go 定义 FieldIssue 和四个规则常量，组装 model、operation 两条具体问题，写完后再实现 ValidationError.Error()。
+## 本次实现记录
+
+2026-12-05，公共类型与 Resolve 迁移已提交并推送为 `66d87ec`。
+
+| 位置 | 已落地的内容 |
+|---|---|
+| `ai/aierr/validation.go` | FieldIssue、四个规则常量、ValidationError 及按原顺序生成的可读说明 |
+| `ai/aierr/error.go` | Kind、五个分类常量、Error 的摘要与 Unwrap |
+| `ai/provider/target.go` | 逐项收集 FieldIssue；有问题时返回零值 Target，外层保存 validation、`provider.Resolve` 和原始入口、模型、操作 |
+
+字段路径使用 `provider.id`、`model`、`operation`、`provider.base_url`、`provider.routes[chat].protocol`、`provider.auth.value` 这一类稳定路径。入口 ID 放在外层 `ProviderID`，不再写进 `provider(id=...)`。空或纯空白用 `required`，已提供但不满足约束用 `invalid_value`，重复配置用 `conflict`，当前操作没有路由用 `missing_route`。Code 在看见原值的检查点选定，不根据 Reason 的句子反推。成功时的地址拼接、请求头、认证和输入隔离保持 T04 已验收的行为。
+
+删除单测前核对这些行为：
+
+- `go test ./ai/aierr` 通过，覆盖字段问题的顺序、两层 `errors.As`、`Unwrap`、取消与超时，以及摘要不带出底层凭证。
+- `go test ./ai/provider` 通过，覆盖成功路径、路由、地址、请求头、认证，以及各检查的 Field、Code、Reason。
+- Resolve 迁移后 `go test ./...` 通过。随后只把 Code 改成检查点显式选择，并复测了 `./ai/aierr` 与 `./ai/provider`。
+
+用户要求删除单测后再提交，因此 `66d87ec` 不包含 `*_test.go`。全仓测试没有在删除测试之后再跑一遍。T01—T03 的校验还没有迁移，HTTP 状态、上游错误码和请求标识也还没有从真实响应填入。

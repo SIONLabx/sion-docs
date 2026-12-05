@@ -326,7 +326,7 @@ adapter 的 compat.go 确定支持哪些控制方式、原生值及已知限制�
 
 具体字段及方法签名在手写相应模块时细化，上述语义约束应保持一致。
 
-2026-11-08 新增 [统一错误处理参考与推荐方案](error-handling.md)：建议将字段校验集合与调用错误契约放在公共基础 package ai/aierr，供 provider、chat 等模块复用，避免它们反向依赖 api。该改造由 T04 功能验收后的独立任务 [E01](tasks/E01-unified-errors.md)实施，T04 本身仍使用标准库错误。该 package 尚未创建，下面的既有目录与依赖图尚未做实现迁移；实施 E01 时再补齐基础错误依赖。
+2026-11-08 新增 [统一错误处理参考与推荐方案](error-handling.md)：建议将字段校验集合与调用错误契约放在公共基础 package ai/aierr，供 provider、chat 等模块复用，避免它们反向依赖 api。2026-12-05，[E01](tasks/E01-unified-errors.md) 已创建该 package，`provider.Resolve` 改为依赖它。下面的依赖图若仍把 provider 写成只依赖标准库，以这次实现为准。
 
 ## 依赖方向
 
