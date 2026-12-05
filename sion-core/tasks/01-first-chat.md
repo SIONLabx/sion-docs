@@ -2,7 +2,7 @@
 
 # 第一阶段：完成第一条文本调用
 
-状态（2026-12-05）：T01 已在提交 `79700f2` 完成本地功能验证；T02 实现已提交为 `21a7df5`，待行为验收；T03 已通过本地功能验证，临时测试按用户要求删除，实现已提交并推送为 `5fae0a6`；T04 在 `7b8b0f5` 通过功能验收，理解核对待完成，临时测试按用户要求在验证通过后删除。E01 的公共错误类型与 Resolve 迁移已在 `66d87ec` 完成，理解核对待完成。下一项开发任务为 T05。目标是让调用方配置一个入口，使用 SDK 组织纯文本消息，通过 OpenAI Chat Completions 协议获得完整文本结果、usage 和调用元信息。先用本地 HTTP 服务验证；真实模型调用另行确认入口与模型，不作为每个小任务的前置条件。
+状态（2026-12-06）：T01 已在提交 `79700f2` 完成本地功能验证；T02 实现已提交为 `21a7df5`，待行为验收；T03 已通过本地功能验证，临时测试按用户要求删除，实现已提交并推送为 `5fae0a6`；T04 在 `7b8b0f5` 通过功能验收，理解核对待完成，临时测试按用户要求在验证通过后删除。E01 的公共错误类型与 Resolve 迁移已在 `66d87ec` 完成，理解核对待完成。T05 已在提交 `04ddcb1` 完成实现与本地契约验收（`ai/api` 语句覆盖率 100%），临时测试按用户要求删除，理解核对待完成。下一项开发任务为 T06。目标是让调用方配置一个入口，使用 SDK 组织纯文本消息，通过 OpenAI Chat Completions 协议获得完整文本结果、usage 和调用元信息。先用本地 HTTP 服务验证；真实模型调用另行确认入口与模型，不作为每个小任务的前置条件。
 
 主线编号保持 T01—T09，当前建议实施顺序为 T01 → T02 → T03 → T04 → E01 → T05 → T06 → T07 → T08 → T09。E01 是 T04 完成后的独立错误契约任务，T04 本身不依赖它。每次只拿一张需求卡实现、测试和审阅，完成后再细化下一张；本文件的字段和方法名称是建议，尚未发布为稳定 API。
 
@@ -118,7 +118,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 ## T05：定义协议接口、HTTP 注入点与错误
 
-**状态：待开始。前置任务：T03、T04，以及已完成的 [E01：统一错误契约](E01-unified-errors.md)。用户可见目标：** 内置协议与用户自己的协议实现能接到同一调用入口，网络和错误行为可以在本地验证。字段、接口和验收见独立任务卡 [T05：定义协议接口、HTTP 注入点与错误](T05-protocol-http.md)。
+**状态：功能实现与本地契约验收已完成，提交并推送为 `04ddcb1`，临时单测按用户要求在验证后删除，理解核对待完成。前置任务：T03、T04，以及已完成的 [E01：统一错误契约](E01-unified-errors.md)。用户可见目标：** 内置协议与用户自己的协议实现能接到同一调用入口，网络和错误行为可以在本地验证。字段、接口和验收记录见独立任务卡 [T05：定义协议接口、HTTP 注入点与错误](T05-protocol-http.md)。
 
 2026-12-05，公共错误类型已由 [E01](E01-unified-errors.md) 放入只依赖标准库的 ai/aierr，提交 `66d87ec`。T05 复用它，不在 api 中再定义第二份通用调用错误。本节的错误分类、元信息与原因保留目标不变；HTTP 状态、上游错误码和请求标识仍等真实响应路径填写。
 
@@ -126,7 +126,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 | 字段/能力 | 建议与语义 |
 |---|---|
-| 对话协议接口 | adapter 的 `Chat` 只有 `Stream`，返回 `chat.Stream`。完整 Response 由 `api.Complete` 读完这条流再取 `Result`，adapter 不另写一个直接返回 Response 的方法 |
+| 对话协议接口 | adapter 的 `Chat` 只有 `Stream`，返回 `chat.Stream`。完整 Response 由 `api.Complete` 打开流后取 `Result`，不在 `Complete` 里循环 `Next`。adapter 不另写一个直接返回 Response 的方法 |
 | `HTTPDoer` | 仅要求标准 HTTP 请求/响应语义的 Do 方法，使 `net/http.Client` 可以直接满足，不包装成全新网络栈 |
 | 调用错误 `Kind` | 区分配置/校验、传输、上游 HTTP、响应解码或不支持的响应语义 |
 | `StatusCode`、`Code`、`RequestID` | 分别保存已知上游 HTTP 状态、原生错误码、请求标识；没有上游响应时不要编造 |
@@ -145,7 +145,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 4. 上游 HTTP 错误保存状态和 request ID；传输错误没有状态时不伪装成某个 HTTP 状态。
 5. 错误默认字符串不包含用于测试的凭证或请求 headers。
 
-**Pi 对照与取舍：** 阅读 [ProviderStreams，types.ts:319](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L319)、[complete，compat.ts:269](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/compat.ts#L269) 和 [ProviderRequestOptions，types.ts:160](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L160)。协议模块只实现流，`complete` 消费 `stream().result()`。DeepSeek Harness 的 `LlmAdapter` 同样只有 `stream`。Go 方案照这个形状：adapter 只有 `Stream`，`Complete` 读完流再取 `Result`，HTTP 执行点使用标准 HTTPDoer。流的事件和读取留到 T11。
+**Pi 对照与取舍：** 阅读 [ProviderStreams，types.ts:319](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L319)、[complete，compat.ts:269](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/compat.ts#L269) 和 [ProviderRequestOptions，types.ts:160](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L160)。协议模块只实现流，`complete` 消费 `stream().result()`。DeepSeek Harness 的 `LlmAdapter` 同样只有 `stream`。Go 方案照这个形状：adapter 只有 `Stream`，`Complete` 打开流后取 `Result`，HTTP 执行点使用标准 HTTPDoer。流的事件和读取留到 T11。
 
 ## T06：把统一文本请求转换为原生请求
 

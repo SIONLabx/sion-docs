@@ -96,7 +96,7 @@ Response 包含 Items、整体状态、可选 Usage、ResponseID/RequestID，以
 - 两张图片可以独立完成并关联到正确索引。
 - 整体失败仍能取得之前完成的图片。
 - 累计 usage 只保存最新值，缺失和中断明确标记。
-- 提前 Close、取消和未结束时调用 Result 的语义与 chat 一致。
+- 提前 Close、取消，以及 Result 自己等到流结束的语义与 chat 一致。
 - 从 Client.StreamImages 可以消费已注入的图片流；仅支持非流的 adapter 返回明确能力错误，不发网络请求。
 
 **对照：** [本项目流契约约束](../01-directory-structure.md)。统一消费方式是设计选择，不能据此推断所有上游都提供相同图片流能力。

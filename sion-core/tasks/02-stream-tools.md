@@ -24,17 +24,17 @@
 
 **前置：T03、T05、T10。文件：ai/chat/event.go、stream.go；ai/api/chat.go。**
 
-T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`、`Event`、`Result`、`Close`。本任务补事件字段和消费行为，不改这组签名。`api.Complete` 继续先读完 `Next` 再取 `Result`。
+T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`、`Event`、`Result`、`Close`。本任务补事件字段和消费行为，不改这组签名。`api.Complete` 继续只调用 `Result`，不循环 `Next`。
 
 **需求：** 调用方能逐条读事件，并在结束后取得最终或部分结果。
 
 **字段与方案：** Event.Kind 区分内容开始、文本增量、usage 更新、完成、失败；ContentIndex 标识块位置，TextDelta 保存新增文本，Usage 保存该次请求最新快照，不能当作本次新增用量。各事件只携带对应类型的数据。先用带类型的结构体，不用无约束的 map。
 
-建议 Stream 提供 Next、Event、Result、Close 四项能力：单消费者；Next 推进读取；Event 返回当前事件；Result 在终止后返回结果与错误，尚未结束时明确返回“未结束”，不偷偷阻塞等待读取；Close 幂等并释放资源。通过创建流时的 context 传递取消。对话 adapter 只有 `Stream` 这一个方法，完整结果由 `api.Complete` 消费它得到。先按需读取，确有需要再加入后台 goroutine。
+建议 Stream 提供 Next、Event、Result、Close 四项能力：单消费者；Next 推进读取；Event 返回当前事件；Result 自己等到流结束并返回最终结果与错误，调用方不必先把 Next 走完；Close 幂等并释放资源。通过创建流时的 context 传递取消。对话 adapter 只有 `Stream` 这一个方法，完整结果由 `api.Complete` 取 `Result` 得到。先在 Result 或 Next 这次调用里读取，确有需要再加入后台 goroutine。
 
 **验收：**
 - 无事件、正常完成、读取失败、调用方提前 Close 的状态可以区分。
-- Result 在未完成、正常完成、失败后有确定行为；重复读取最终结果不重复记账。
+- 还没人调用 `Next` 时，`Result` 自己读到结束并返回最终结果；正常完成和失败可以区分。重复读取最终结果不重复记账。
 - Close 后不再产生新事件，重复 Close 不报二次关闭错误。
 - 消费者不继续读取时，也能通过 Close/context 释放资源。
 

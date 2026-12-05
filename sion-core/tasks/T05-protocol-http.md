@@ -2,9 +2,9 @@
 
 # T05：定义协议接口、HTTP 注入点与错误
 
-状态：待开始。更新于 2026-12-05。前置任务：[T03：请求与完整结果](T03-request-response.md)、[T04：解析调用目标](T04-provider-target.md)、[E01：统一错误契约](E01-unified-errors.md)。E01 的公共类型与 Resolve 迁移已在 `66d87ec` 完成。所属阶段：[第一条文本调用，T01—T09](01-first-chat.md)。
+状态：功能实现与本地契约验收已完成，理解核对待完成。更新于 2026-12-06。实现提交并推送为 `04ddcb1`，临时单测按用户要求在验证通过后删除。前置任务：[T03：请求与完整结果](T03-request-response.md)、[T04：解析调用目标](T04-provider-target.md)、[E01：统一错误契约](E01-unified-errors.md)。E01 的公共类型与 Resolve 迁移已在 `66d87ec` 完成。所属阶段：[第一条文本调用，T01—T09](01-first-chat.md)。
 
-本卡定义内置协议和调用方自己的协议共同使用的入口。适配器只提供流；需要完整 `chat.Response` 时，由调用方读完这条流再取结果。当前不做的是流的事件字段、真实读取和网络实现。编码请求、解析一次响应和真正发送 HTTP 分别留给 T06、T07、T08。本次不访问网络，也不生成 Go 源码。
+本卡定义内置协议和调用方自己的协议共同使用的入口。适配器只提供流；需要完整 `chat.Response` 时，调用 `Complete`，由它打开流并取 `Result`。`Result` 自己等到流结束，`Complete` 不循环 `Next`。当前不做的是流的事件字段、真实读取和网络实现。编码请求、解析一次响应和真正发送 HTTP 分别留给 T06、T07、T08。本次不访问网络，也不生成 Go 源码。
 
 ## 这次要解决什么问题
 
@@ -16,7 +16,7 @@
 
 | 文件 | 本次职责 |
 |---|---|
-| [ai/api/chat.go](../../../sion-core/ai/api/chat.go) | 对话 adapter 的流方法，以及读完流再取完整结果的函数 |
+| [ai/api/chat.go](../../../sion-core/ai/api/chat.go) | 对话 adapter 的流方法，以及打开流后取 `Result` 的函数 |
 | [ai/chat/stream.go](../../../sion-core/ai/chat/stream.go) | 流的四个方法签名；事件字段留给 T11 |
 | [ai/api/transport.go](../../../sion-core/ai/api/transport.go) | 可替换的 HTTP 执行接口 |
 | [ai/api/errors.go](../../../sion-core/ai/api/errors.go) | 保持职责注释，不定义第二份通用调用错误 |
@@ -50,16 +50,15 @@ type Chat interface {
 func Complete(ctx context.Context, c Chat, target provider.Target, req chat.Request) (chat.Response, error)
 ```
 
-`Complete` 只把 `ctx` 传给 `Stream`，自己不再轮询取消。顺序固定为：
+`Complete` 只把 `ctx` 传给 `Stream`，自己不再轮询取消，也不调用 `Next` 或 `Event`。顺序和 Pi 的 `complete` 一样：
 
 1. 调用 `Stream`。返回错误时，流为 nil，直接返回该错误，不调用 `Close`。
-2. 打开成功后，函数结束时调用 `Close`，成功和失败都要关。
-3. 循环 `Next` 直到它返回 false。`Next` 自己向前推进，这里不调用 `Event`。失败写在 `Result` 的 error 里，不写进需要调用方检查的事件。
-4. 调用 `Result` 并返回它的 Response 和 error。
+2. 调用 `Result`。它自己等到流结束并返回最终 `Response`；失败在这个 `error` 里。
+3. 打开成功后调用 `Close`，成功和失败都要关。
 
-`Result` 已经返回错误时，以这个错误为准，不用 `Close` 的错误替换它。`Result` 成功而 `Close` 返回错误时，返回 `Close` 的错误。这两条已确认。`Result` 在流尚未结束时按 T11 返回“未结束”，所以必须先把 `Next` 读完。
+`Result` 已经返回错误时，以这个错误为准，不用 `Close` 的错误替换它。`Result` 成功而 `Close` 返回错误时，返回 `Close` 的错误。这两条已确认。
 
-没有增量事件的一次完整响应也走这条流：`Next` 直接返回 false，`Result` 返回那次 `chat.Response`。`Complete` 的循环转 0 次，然后取到结果。
+想逐条看事件的调用方自己循环 `Next` 和 `Event`。`Complete` 不走那条路。一次完整 JSON 响应的 `Stream`，`Result` 直接返回那次 `chat.Response`。
 
 `chat.Stream` 在本卡只固定调用方已经需要的四个方法，方便签名能够编译：
 
@@ -125,7 +124,7 @@ type HTTPDoer interface {
 
 | 顺序 | 本次只做的事情 | 先验证什么 |
 |---|---|---|
-| 1 | 在 `api/chat.go` 写出只有 `Stream` 的 `Chat` 和 `Complete`，并在 `chat/stream.go` 固定 `Stream` 的四个方法 | 实现 `Stream` 的类型可以赋值给 `Chat`。用内存中的假 `Stream` 确认：打开失败不 `Close`；有事件时读完 `Next` 再 `Result`；没有事件时循环 0 次仍能取到 Response；`Result` 失败时保留它的错误。`Event` 可以还没有字段 |
+| 1 | 在 `api/chat.go` 写出只有 `Stream` 的 `Chat` 和 `Complete`，并在 `chat/stream.go` 固定 `Stream` 的四个方法 | 实现 `Stream` 的类型可以赋值给 `Chat`。用内存中的假 `Stream` 确认：打开失败不 `Close`；`Complete` 不调用 `Next`，直接从 `Result` 取到 Response；`Result` 失败时保留它的错误。`Event` 可以还没有字段 |
 | 2 | 在 `transport.go` 写出 `HTTPDoer` | `*http.Client` 可以赋值给它；另一个只记录请求的假实现也能赋值 |
 | 3 | 确认 `errors.go` 没有第二份错误类型，并用人工构造的 `*aierr.Error` 核对分类、原因链和摘要 | `errors.As` 读到外层错误；取消和超时能 `errors.Is`；没有响应时状态码为 0；摘要不含测试凭证 |
 
@@ -138,7 +137,7 @@ type HTTPDoer interface {
 | 标准库客户端 | `*http.Client` 能作为 `HTTPDoer` 使用，不经过额外包装 |
 | 假的 HTTP 实现 | 测试实现能替换 `HTTPDoer`，并观察到传入的 `*http.Request` |
 | 测试 adapter | 只实现 `Stream` 就能赋值给 `Chat`；它只依赖公开的 `api`、`chat`、`provider`、`aierr`，不导入 `ai` 入口包或具体协议包 |
-| `Complete` | 打开失败时返回该错误，流为 nil，不调用 `Close`。打开成功后读到 `Next` 结束，再取 `Result`，成功和失败都 `Close`。`Result` 的错误优先于 `Close` 的错误。没有事件时循环 0 次，`Result` 仍能返回完整 Response |
+| `Complete` | 打开失败时返回该错误，流为 nil，不调用 `Close`。打开成功后不调用 `Next`，直接取 `Result`，成功和失败都 `Close`。`Result` 的错误优先于 `Close` 的错误 |
 | 取消和超时 | `Err` 中保存 `context.Canceled` 或 `context.DeadlineExceeded` 的包装后，`errors.Is` 仍能识别 |
 | 上游 HTTP 样例 | 人工填入的 `StatusCode`、`UpstreamCode`、`RequestID` 可以读出；这不表示已经完成响应解析 |
 | 没有响应的传输失败 | `Kind` 为 `transport`，`StatusCode` 为 `0`，不编造上游错误码或请求标识 |
@@ -164,10 +163,22 @@ Pi 的协议模块只实现流。`ProviderStreams` 有 `stream` 和 `streamSimpl
 
 DeepSeek Harness 的适配器同样只要求 `stream`。`LlmAdapter.stream` 是唯一的抽象方法，返回 `AsyncIterable<StreamChunk>`。完整助手消息由 `BlockAssembler` 从这些分片组装，不要求适配器再实现一个完整调用。依据：本地 `references/deepseek-harness/packages/llm/llm/src/index.ts` 的 `LlmAdapter`，以及同目录 `assembler.ts`。
 
-sion-core 的对话 adapter 采用同一形状：`Chat` 只有 `Stream`。`Complete` 对应 Pi 的 `complete`，差别是 Go 的 `Result` 在流结束前不阻塞，所以函数里要先把 `Next` 读完。Pi 还有 `streamSimple`，那是另一组更少参数的流入口，本卡先不增加。`fetchDeferred` 也留到真正有延迟结果时再定。
+sion-core 的对话 adapter 采用同一形状：`Chat` 只有 `Stream`。`Complete` 对应 Pi 的 `complete`：打开流，然后取 `Result`，不在函数里循环事件。Pi 的 `result()` 由流在结束时完成；Go 的 `Result` 同样自己等到结束，这个等待的读取行为留到 T11。Pi 还有 `streamSimple`，那是另一组更少参数的流入口，本卡先不增加。`fetchDeferred` 也留到真正有延迟结果时再定。Harness 的正式消费会逐条使用分片，那是要看事件的调用方，不是 `Complete`。
 
 错误字段仍以 [E01 实现记录](E01-unified-errors.md#本次实现记录) 和 [统一错误处理参考](../error-handling.md) 为准。请求注入点还可对照 [ProviderRequestOptions，types.ts:160](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L160)。本卡使用标准 `Do`，不复制 Pi 的异步流实现。
 
-审阅时尝试解释：为什么 adapter 只有 `Stream`，完整结果是 `Complete` 函数？为什么 `Complete` 要先读完 `Next` 再调用 `Result`？为什么现在就固定 `Stream` 的四个方法，却不实现事件？为什么 `HTTPDoer` 只有 `Do`？为什么 `context` 不放进 `Do` 的参数，也不存在实现里？为什么 `api` 不再定义一套 `Error`？`UpstreamCode` 和 `FieldIssue.Code` 各表示什么？`StatusCode` 为 `0` 表示什么？
+审阅时尝试解释：为什么 adapter 只有 `Stream`，完整结果是 `Complete` 函数？为什么 `Complete` 不调用 `Next`？为什么现在就固定 `Stream` 的四个方法，却不实现事件？为什么 `HTTPDoer` 只有 `Do`？为什么 `context` 不放进 `Do` 的参数，也不存在实现里？为什么 `api` 不再定义一套 `Error`？`UpstreamCode` 和 `FieldIssue.Code` 各表示什么？`StatusCode` 为 `0` 表示什么？
 
-完成标准是你手写的接口和实际能观察到的赋值、错误读取行为。理解问题保留为学习核对，不预先标记掌握。本卡不创建 Go 源码或测试文件，也不提交、推送代码。
+完成标准是你手写的接口和实际能观察到的赋值、错误读取行为。理解问题保留为学习核对，不预先标记掌握。
+
+## 本次实现与验收记录（2026-12-06）
+
+- **代码提交**：`sion-core` 提交并推送为 `04ddcb1`（`feat: 定义流优先对话协议接口、Complete 辅助函数与 HTTPDoer`）。
+- **涉及文件**：`ai/api/chat.go`、`ai/api/transport.go`、`ai/api/errors.go`、`ai/chat/stream.go`、`ai/chat/event.go`。
+- **验证证据**：
+  1. 使用外部测试包 `package api_test` 运行 `go test -v -cover ./ai/api && go test ./...`，`ai/api` 语句覆盖率 **100.0%**。
+  2. 验证 `*http.Client` 直接满足 `api.HTTPDoer`、模拟 `HTTPDoer` 保留传入 `*http.Request` 及 `Context`、自定义 adapter 仅依赖公开契约即可满足 `api.Chat`。
+  3. 验证 `Complete` 打开失败不调 `Close`、正常完成不调 `Next` / `Event`、`Result` 成功而 `Close` 失败返回 `Close` 错误、`Result` 失败优先保留原错误与已累积的部分 `Response`，以及 `Result` panic 时仍经 `defer` 执行 `Close`。
+  4. 验证 `aierr.Error` 包装 `context.Canceled` / `DeadlineExceeded` 后 `errors.Is` 可识别、上游 HTTP 元信息可 `errors.As` 读取、无响应传输失败 `StatusCode == 0`、默认 `Error()` 摘要不泄露凭证或请求头。
+  5. 按用户要求删除临时单测 `ai/api/contract_test.go` 后，再次执行 `gofmt -l ai && go vet ./... && go test ./...` 全部通过。
+- **尚未完成的边界**：本卡未发起真实 HTTP 请求、未实现 OpenAI 请求编码（T06）与响应解析（T07）、未定义 `Event` 具体字段与真实流读取（T11）；理解核对问题保留待完成。下一项开发任务为 **T06：把统一文本请求转换为原生请求**。
