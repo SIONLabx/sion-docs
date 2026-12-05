@@ -118,7 +118,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 ## T05：定义协议接口、HTTP 注入点与错误
 
-**状态：待开始。前置任务：T03、T04，以及独立的 [E01：统一错误契约](E01-unified-errors.md)。用户可见目标：** 内置协议与用户自己的协议实现能接到同一调用入口，网络和错误行为可以在本地验证。
+**状态：待开始。前置任务：T03、T04，以及已完成的 [E01：统一错误契约](E01-unified-errors.md)。用户可见目标：** 内置协议与用户自己的协议实现能接到同一调用入口，网络和错误行为可以在本地验证。字段、接口和验收见独立任务卡 [T05：定义协议接口、HTTP 注入点与错误](T05-protocol-http.md)。
 
 2026-12-05，公共错误类型已由 [E01](E01-unified-errors.md) 放入只依赖标准库的 ai/aierr，提交 `66d87ec`。T05 复用它，不在 api 中再定义第二份通用调用错误。本节的错误分类、元信息与原因保留目标不变；HTTP 状态、上游错误码和请求标识仍等真实响应路径填写。
 
@@ -126,7 +126,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 | 字段/能力 | 建议与语义 |
 |---|---|
-| 对话协议接口 | 本期一个 Chat 能力，接收 context、已解析 Target、统一 Request，返回 Response 与 error |
+| 对话协议接口 | adapter 的 `Chat` 只有 `Stream`，返回 `chat.Stream`。完整 Response 由 `api.Complete` 读完这条流再取 `Result`，adapter 不另写一个直接返回 Response 的方法 |
 | `HTTPDoer` | 仅要求标准 HTTP 请求/响应语义的 Do 方法，使 `net/http.Client` 可以直接满足，不包装成全新网络栈 |
 | 调用错误 `Kind` | 区分配置/校验、传输、上游 HTTP、响应解码或不支持的响应语义 |
 | `StatusCode`、`Code`、`RequestID` | 分别保存已知上游 HTTP 状态、原生错误码、请求标识；没有上游响应时不要编造 |
@@ -135,7 +135,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 **方案与模式：** 采用 Adapter 边界与构造注入，接口由需求驱动，保持最小。api 可以导入 provider、chat；不能导入 openaichat 等实现。HTTPDoer 由 adapter 构造时接收，context 传到实际 HTTP request；不要将 context 长期存到 Client 字段中。
 
-**范围：** 只定义非流式 chat 接口与错误约定；不让只实现 chat 的 adapter 被迫实现图片或流。后续流式能力使用扩展接口。没有自动重试、全局插件注册器或中间件流水线。
+**范围：** 定义流式对话接口、消费流得到完整结果的函数，以及错误约定。当前不实现事件读取和 SSE。图片仍是另一组接口。没有自动重试、全局插件注册器或中间件流水线。
 
 **验收场景：**
 
@@ -145,7 +145,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 4. 上游 HTTP 错误保存状态和 request ID；传输错误没有状态时不伪装成某个 HTTP 状态。
 5. 错误默认字符串不包含用于测试的凭证或请求 headers。
 
-**Pi 对照与取舍：** 阅读 [ProviderStreams，types.ts:319](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L319) 和 [ProviderRequestOptions，types.ts:160](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L160)。参考公开协议能力和请求注入点；Go 方案先采用独立非流式 Chat 与标准 HTTPDoer，不复制 Pi 的异步流类型。
+**Pi 对照与取舍：** 阅读 [ProviderStreams，types.ts:319](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L319)、[complete，compat.ts:269](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/compat.ts#L269) 和 [ProviderRequestOptions，types.ts:160](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/types.ts#L160)。协议模块只实现流，`complete` 消费 `stream().result()`。DeepSeek Harness 的 `LlmAdapter` 同样只有 `stream`。Go 方案照这个形状：adapter 只有 `Stream`，`Complete` 读完流再取 `Result`，HTTP 执行点使用标准 HTTPDoer。流的事件和读取留到 T11。
 
 ## T06：把统一文本请求转换为原生请求
 
@@ -250,7 +250,7 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 | `Config.HTTPClient` | HTTPDoer，供内置 adapter 复用；默认值与超时责任需写清楚 |
 | 自定义 Chat adapter 配置 | 按协议 ID 注入实现；显式配置可以替换该 ID 的内置实现，规则固定并测试 |
 | `NewClient` | 验证并复制必要配置，装配内置 adapter，再应用显式注入，不做网络探测 |
-| `Client.Chat` | 校验 Request → 选择入口 → Resolve Target → 按 Protocol 查 adapter → 执行一次 Chat |
+| `Client.Chat` | 校验 Request → 选择入口 → Resolve Target → 按 Protocol 查实现了 `api.Chat` 的 adapter → 调用 `api.Complete`。要逐条事件时调用同一个 adapter 的 `Stream` |
 
 **方案与模式：** Client 是少量公开方法的门面；adapter 是策略实现，协议 ID 到实现的映射完成分派。使用普通配置与构造注入，不需要依赖注入容器、全局可变注册表或按模型名编写 switch。
 
