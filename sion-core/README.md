@@ -16,7 +16,11 @@
 
 ## 当前状态
 
-2026-12-06，第二阶段 T11 对话流事件结构与单消费者拉取流生命周期契约（`ai/chat/event.go`、`ai/chat/stream.go`、`ai/api/chat.go`）在 `e8d8907` 完成并跑通本地契约与 `-race` 验收（`ai/api` 语句覆盖率 100.0%，`stream.go` 语句覆盖率 99.1%），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T12：将 Chat Completions 文本流还原成完整结果](tasks/T12-openai-chat-stream.md)**。[T11 验收记录](tasks/T11-chat-stream-contract.md#本次实现与验收记录2026-12-06)
+2026-12-06，第二阶段 T13 公共工具声明、`ToolChoice` 选择策略与 OpenAI Chat Completions 原生请求映射（`ai/chat/tool.go`、`options.go`、`request.go`、`ai/api/openaichat/tools.go`、`compat.go`、`request.go`）在 `3bef208` 完成并跑通 40+ 组 Schema 校验、6 格 `Strict` 兼容矩阵与 `-race` 端到端验收，理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T14：完整表达一次工具调用及其结果历史](tasks/T14-tool-history.md)**。[T13 验收记录](tasks/T13-declare-tool.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第二阶段 T12 Chat Completions SSE 文本流解析与完整结果还原在 `cb2cf5e` 完成并跑通任意字节分片、`usage` 逐字段合并与取消断连 `-race` 验收（随后在 `8ddb2af` 清理非流式遗留死代码并收敛只读角色/内容枚举校验），理解核对待完成。[T12 验收记录](tasks/T12-openai-chat-stream.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第二阶段 T11 对话流事件结构与单消费者拉取流生命周期契约（`ai/chat/event.go`、`ai/chat/stream.go`、`ai/api/chat.go`）在 `e8d8907` 完成并跑通本地契约与 `-race` 验收（`ai/api` 语句覆盖率 100.0%，`stream.go` 语句覆盖率 99.1%），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T11 验收记录](tasks/T11-chat-stream-contract.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，第二阶段首卡 T10 协议无关拉取式 SSE 帧解码器（`ai/internal/sse/decoder.go`）在 `f16eb59` 完成并跑通逐字节分片与 `-race` 验收（全部 7 个函数/方法语句覆盖率 **100.0%**），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T10 验收记录](tasks/T10-sse-decoder.md#本次实现与验收记录2026-12-06)
 
@@ -59,7 +63,9 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · 第二阶段 T12 将 Chat Completions 文本流还原成完整结果](tasks/T12-openai-chat-stream.md)
+- [下一项开发任务 · 第二阶段 T14 完整表达一次工具调用及其结果历史](tasks/T14-tool-history.md)
+- [已完成工具声明与选择策略验收的 T13 向模型声明一个工具](tasks/T13-declare-tool.md#本次实现与验收记录2026-12-06)
+- [已完成 SSE 文本流解析与结果汇总验收的 T12](tasks/T12-openai-chat-stream.md#本次实现与验收记录2026-12-06)
 - [已完成单消费者流契约验收的 T11 对话流事件与生命周期](tasks/T11-chat-stream-contract.md#本次实现与验收记录2026-12-06)
 - [已完成逐字节分片验收的 T10 SSE 帧解码器](tasks/T10-sse-decoder.md#本次实现与验收记录2026-12-06)
 - [第一阶段收官 · T09 通过 ai.Client 完成统一调用](tasks/T09-ai-client-chat.md#本次实现与验收记录2026-12-06)

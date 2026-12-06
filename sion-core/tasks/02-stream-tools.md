@@ -2,7 +2,7 @@
 
 # 第二阶段：流式文本与工具历史
 
-T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）已完成本地契约验收，当前推进 [T13：向模型声明一个工具](T13-declare-tool.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
+T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）、T13（`3bef208`）已完成本地契约验收，当前推进 [T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
 
 ## T10：从字节流读出完整 SSE 帧
 
@@ -70,7 +70,7 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 
 ## T13：向模型声明一个工具
 
-> 细化实施卡：[T13：向模型声明一个工具](T13-declare-tool.md)
+> 细化实施卡与验收记录：[T13：向模型声明一个工具](T13-declare-tool.md)（已完成，`3bef208`）
 
 **前置：T03、T09。文件：ai/chat/tool.go、request.go、options.go；ai/api/openaichat/tools.go。**
 
@@ -89,6 +89,8 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 **边界与对照：** 本任务不执行工具。样本见 [工具请求](../protocol-request-examples.md)；Pi 参考 [convertTools](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/api/openai-completions.ts#L1471)。
 
 ## T14：完整表达一次工具调用及其结果历史
+
+> 细化实施卡：[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)
 
 **前置：T13。文件：ai/chat/content.go、message.go、response.go；ai/api/openaichat/messages.go、response.go。**
 

@@ -2,7 +2,7 @@
 
 # T13：向模型声明一个工具
 
-状态：待开始。更新于 2026-12-06。前置任务：[T03：请求与完整结果](T03-request-response.md)（`5fae0a6`）、[T09：通过 ai.Client 完成统一调用](T09-ai-client-chat.md)（`64787dd`）、[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（`cb2cf5e`）。所属阶段：[第二阶段：流式文本与工具历史，T10—T15](02-stream-tools.md)。
+状态：功能验证已完成（`3bef208`），理解核对待完成。更新于 2026-12-06。前置任务：[T03：请求与完整结果](T03-request-response.md)（`5fae0a6`）、[T09：通过 ai.Client 完成统一调用](T09-ai-client-chat.md)（`64787dd`）、[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（`cb2cf5e`）。所属阶段：[第二阶段：流式文本与工具历史，T10—T15](02-stream-tools.md)。
 
 从本卡起进入第二阶段的后半程（工具调用链路 T13—T15）。本卡只聚焦**工具请求的第一步**：让调用方能够在统一的 `chat.Request` 中声明诸如 `get_weather` 的函数工具（名称、描述、参数 JSON Schema、可选 `Strict` 约束意图）以及协议中立的 `ToolChoice`（未指定、`auto`、`none`、`required`、指定工具名），并在 `openaichat` 适配器中完成本地校验与原生请求编码。本卡不包含工具执行函数，也不处理模型返回 `tool_calls` 后的历史重放（归属 T14/T15）或运行时参数校验（归属 T17）。本次不主动生成 Go 源码。
 
@@ -14,9 +14,9 @@
 
 1. **原样保留 JSON Schema，不因 Go 反序列化丢失精度或擅自删改关键字**：
    - 如果把参数 Schema 定义为 `map[string]any`，经 Go `encoding/json` 重新序列化不仅可能把数字边界转成 `float64`，如果在适配层做粗暴结构体映射还会意外吞掉 `required`、`enum`、`additionalProperties`、`anyOf`、`$defs` 等标准关键字！
-   - 因此 `Tool.Parameters` 必须使用 `json.RawMessage` 原样持有字节切片：在发请求前做**语法 + 基础 JSON Schema 结构校验**（必须是顶层 `"type": "object"` 的合法 JSON 对象，且出现的 `properties` / `required` / `additionalProperties` / `enum` 结构形态合法），校验通过后原封不动写入原生请求。
-2. **发请求前拦截重名、空名、非法 Schema 与不存在的指定工具**：
-   - 同一请求内 `Tools` 出现空名称、含首尾空白的名称、重复工具名、损坏或非对象 Schema，必须在本地 `Request.Validate()` 阶段直接返回 `aierr.KindValidation` 错误，不把明显非法的请求发往网络。
+   - 因此 `Tool.Parameters` 必须使用 `json.RawMessage` 原样持有字节切片：在发请求前做**语法 + 基础 JSON Schema 结构校验**（必须是顶层 `"type": "object"` 的合法 JSON 对象，检查 `properties` / `required` / `additionalProperties` / `enum` 基本结构、属性常见类型笔误如 `"int"`/`"bool"`、以及 `additionalProperties: false` 下自相矛盾的 `required`），校验通过后原封不动写入原生请求。
+2. **发请求前拦截重名、空白/控制字符工具名、非法 Schema 与不存在的指定工具**：
+   - 同一请求内 `Tools` 出现空名称、含任何空白或控制字符的名称（如 `"get weather"`、`"get\nweather"`）、重复工具名、损坏或非对象 Schema，必须在本地 `Request.Validate()` 阶段直接返回 `aierr.KindValidation` 错误，不把明显非法的请求发往网络。
 3. **严格区分“未指定 `ToolChoice`”与“显式 `none` / `auto` / `required` / 指定工具名”**：
    - 未指定 `ToolChoice` 时，线上 JSON **不包含 `"tool_choice"` 键**（交由服务端默认策略决定）；显式指定 `none` 时，线上 JSON 明确输出 `"tool_choice": "none"`，二者绝不能混淆！
    - 同时，OpenAI 与 Anthropic 原生接口均规定：只有在请求携带非空 `tools` 列表时才允许发送 `tool_choice`（否则上游直接报 HTTP 400）；且当 `ToolChoice` 指定某个具体工具名时，该名称必须存在于本次 `Request.Tools` 中。
@@ -33,28 +33,33 @@
 ```text
 调用方构造 chat.Tool + chat.ToolChoice 填入 chat.Request
   ├── 1. 本地公共契约校验（ai/chat/）
+  │     ├── validateToolName(name)                                       [ai/chat/tool.go]
+  │     │     └── 非空且不含任何空白字符（unicode.IsSpace）或控制字符（unicode.IsControl）
   │     ├── (*Tool).Validate()                                           [ai/chat/tool.go]
-  │     │     ├── Name 非空且无首尾空白
+  │     │     ├── 校验 Name
   │     │     └── validateToolParametersSchema(Parameters)：
   │     │           ├── 非空合法 JSON 对象 {...}（拒绝 null / [] / 标量 / 语法错误）
   │     │           ├── 根对象 "type" 必须为字符串 "object"
-  │     │           └── 若含 properties / required / additionalProperties / enum 则校验基本结构类型
-  │     ├── (*ToolChoice).Validate()                                     [ai/chat/options.go]
+  │     │           ├── 校验 properties（属性定义及标准 JSON Schema 7 种基础类型）/ required / additionalProperties / enum
+  │     │           └── 当 additionalProperties 显式为 false 时，要求 required 中每一项都存在于 properties
+  │     ├── (ToolChoice).Validate()                                      [ai/chat/options.go]
   │     │     ├── 零值 IsZero()（Mode=="" && ToolName==""）表示“未指定”，合法放行
   │     │     ├── Mode 为 auto / none / required 时禁止携带 ToolName
-  │     │     └── Mode 为 tool（指定工具）时 ToolName 必须非空且无首尾空白
+  │     │     └── Mode 为 tool（指定工具）时调用 validateToolName(ToolName)
   │     └── (*Request).Validate()                                        [ai/chat/request.go]
-  │           ├── 逐项校验 Tools[i].Validate()，并用 seen map 拦截重复 Tool.Name
+  │           ├── 逐项校验 Tools[i].Validate()；凡 validateToolName(Name)==nil 即记入 seenTools 拦截重名（不因 Schema 错漏报重名或误报未声明）
   │           ├── 校验 ToolChoice.Validate()
-  │           └── 若 !ToolChoice.IsZero()：要求 len(Tools) > 0；若为指定工具，要求名称存在于 seen
+  │           └── 若 !ToolChoice.IsZero()：要求 len(Tools) > 0；若为指定工具，要求名称存在于 seenTools
   │
   └── 2. OpenAI Chat Completions 协议转换（ai/api/openaichat/）
         └── buildWireRequest(target, req, stream, opts)                  [request.go -> tools.go]
-              ├── convertTools(req.Tools, supportsStrictTools)           [tools.go]
-              │     ├── Tool.Strict != nil && *Tool.Strict && supportsStrictTools 显式为 false
-              │     │     ──► 立即返回 aierr.KindUnsupported（不静默丢弃 strict 意图）
-              │     └── 映射为 wireTool{Type: "function", Function: wireToolFunction{...}}
-              │           └── Parameters 克隆保留原字节；Strict 仅在 Tool.Strict != nil 时输出
+              ├── convertTools(req.Tools, opts.SupportsStrictTools)      [tools.go]
+              │     ├── 按 6 格矩阵处理 Tool.Strict × SupportsStrictTools（克隆 bool 指针防别名）：
+              │     │     - Strict=nil               -> 省略 "strict"
+              │     │     - Strict=true,  Supp=false -> 立即报 aierr.KindUnsupported
+              │     │     - Strict=false, Supp=false -> 省略 "strict"（网关本为非严格，防未知字段 400）
+              │     │     - Strict!=nil,  Supp=nil|true -> 输出克隆后的 "strict": true/false
+              │     └── 映射为 wireTool{Type: "function", Function: wireToolFunction{...}}（Parameters 克隆原字节）
               └── convertToolChoice(req.ToolChoice)                      [tools.go]
                     ├── IsZero() ──► nil（wireRequest 省略 "tool_choice"）
                     ├── auto / none / required ──► 字符串 "auto" / "none" / "required"
@@ -87,14 +92,14 @@
 
 | 文件路径 | 所属包 | 本卡职责 |
 |---|---|---|
-| [ai/chat/tool.go](../../../sion-core/ai/chat/tool.go) | `chat` | 定义 `Tool` 结构体、`NewTool` 构造函数、`(*Tool).Validate()` 及基础 JSON Schema 结构校验 `validateToolParametersSchema` |
+| [ai/chat/tool.go](../../../sion-core/ai/chat/tool.go) | `chat` | 定义 `Tool` 结构体、`NewTool`、`(*Tool).Validate()`、工具名校验 `validateToolName` 及基础 JSON Schema 结构校验 `validateToolParametersSchema` |
 | [ai/chat/options.go](../../../sion-core/ai/chat/options.go) | `chat` | 定义 `ToolChoiceMode`、`ToolChoice`、四个语义化构造辅助函数（`AutoToolChoice`、`NoneToolChoice`、`RequiredToolChoice`、`NamedToolChoice`）、`IsZero` 与 `Validate` |
 | [ai/chat/request.go](../../../sion-core/ai/chat/request.go) | `chat` | 为 `Request` 增加 `Tools []Tool` 与 `ToolChoice ToolChoice`；在 `(*Request).Validate()` 中完成工具列表唯一性校验及 `ToolChoice` 与 `Tools` 的交叉引用校验 |
 | [ai/api/openaichat/compat.go](../../../sion-core/ai/api/openaichat/compat.go) | `openaichat` | 在 `Options` 中增加可选 `SupportsStrictTools *bool`（`nil` 表示未知能力、按协议原样表达；`false` 表示明确不支持 `strict` 工具） |
 | [ai/api/openaichat/tools.go](../../../sion-core/ai/api/openaichat/tools.go) | `openaichat` | 定义 `wireTool`、`wireToolFunction`、`wireNamedToolChoice`、`wireNamedToolFunction`，实现 `convertTools` 与 `convertToolChoice` |
 | [ai/api/openaichat/request.go](../../../sion-core/ai/api/openaichat/request.go) | `openaichat` | 为 `wireRequest` 增加 `Tools []wireTool`（`omitempty`）与 `ToolChoice any`（`omitempty`）；在 `buildWireRequest` 中串联工具与 `tool_choice` 转换（同步在 `adapter.go` 透传 `Adapter` 持有的 `Options`） |
 
-> **包依赖约束**：`ai/chat` 仅依赖 Go 标准库（`encoding/json`、`bytes`、`errors`、`fmt`、`strings`）及已有的 `ai/usage`；`ai/api/openaichat` 单向依赖 `ai/chat`、`ai/provider`、`ai/aierr`，不引入任何第三方 JSON Schema 库。
+> **包依赖约束**：`ai/chat` 仅依赖 Go 标准库（`bytes`、`encoding/json`、`errors`、`fmt`、`strings`、`unicode`）及已有的 `ai/usage`；`ai/api/openaichat` 单向依赖 `ai/chat`、`ai/provider`、`ai/aierr`，不引入任何第三方 JSON Schema 库。
 
 ---
 
@@ -114,7 +119,7 @@ type Tool struct {
 
 | 字段 | Go 类型 | 为什么这样设计 |
 |---|---|---|
-| `Name` | `string` | 工具唯一标识（如 `"get_weather"`），必填且不允许含首尾空白。同一 `Request.Tools` 内不可重名。 |
+| `Name` | `string` | 工具唯一标识（如 `"get_weather"`），必填且不得包含任何空白字符（空格、制表符、换行）或控制字符。同一 `Request.Tools` 内不可重名。 |
 | `Description` | `string` | 供模型判断何时及如何调用该工具的自然语言描述；允许为空字符串，为空时在原生 JSON 中省略 `description` 键。 |
 | `Parameters` | `json.RawMessage` | 保存工具输入参数的原始 JSON Schema 对象字节（例如含 `type`、`properties`、`required`、`enum`、`additionalProperties`）。不反序列化成通用 `map[string]any` 再回写，确保不丢失数字精度、不删改任何调用方声明的 Schema 约束。 |
 | `Strict` | `*bool` | 可选的严格结构化参数约束意图：`nil` 表示未指定（默认不向网关发送 `"strict"` 字段，不假定所有网关都支持）；指向 `true` 或 `false` 表示显式指定。 |
@@ -168,7 +173,8 @@ type Options struct {
 
 	// SupportsStrictTools 声明目标网关是否支持 function.strict 字段。
 	// nil 表示未知（当调用方未设置 Tool.Strict 时省略该字段；显式设置时按协议原样发送交由上游验证）；
-	// 指向 false 表示已知目标网关不支持 strict（调用方若显式请求 Tool.Strict = true 将在本地报 KindUnsupported）。
+	// 指向 false 表示已知目标网关不支持 strict（调用方若显式请求 Tool.Strict = true 将在本地报 KindUnsupported；
+	// 若显式设置 Tool.Strict = false 则省略该字段以避免未知字段 HTTP 400）。
 	SupportsStrictTools *bool
 }
 ```
@@ -199,7 +205,7 @@ type wireNamedToolFunction struct {
 - 对照 [openai-chat-tools.json](../examples/requests/openai-chat-tools.json)：
   - `wireTool.Type` 固定为 `"function"`；
   - `wireToolFunction.Parameters` 直接持有经校验与克隆后的 `json.RawMessage`，**百分百保留**调用方 Schema 中的 `required`、`enum`、`additionalProperties` 等全部字段；
-  - `wireToolFunction.Strict` 带 `omitempty`：仅当 `Tool.Strict != nil` 时才在 JSON 中输出 `"strict": true` 或 `"strict": false`。
+  - `wireToolFunction.Strict` 带 `omitempty`，按明确的 6 格兼容规则填入独立克隆的 `*bool`。
 - `wireRequest`（`request.go`）新增两个可选字段：
   ```go
   Tools      []wireTool `json:"tools,omitempty"`
@@ -211,29 +217,46 @@ type wireNamedToolFunction struct {
 
 ## 第三部分：每个函数与方法的作用、签名与逐步实现
 
-### 函数（1）：`validateToolParametersSchema` 与 `NewTool` / `(*Tool).Validate`（`ai/chat/tool.go`）
+### 函数（1）：`validateToolName`、`validateToolParametersSchema` 与 `NewTool` / `(*Tool).Validate`（`ai/chat/tool.go`）
 - **签名**：
   ```go
   func NewTool(name, description string, parameters json.RawMessage) (Tool, error)
   func (t *Tool) Validate() error
+  func validateToolName(name string) error
+  func isValidJSONSchemaPrimitiveType(typ string) bool
+  func validatePropertyTypeField(rawType json.RawMessage) error
   func validateToolParametersSchema(raw json.RawMessage) error
   ```
 - **逐步实现**：
-  1. `(*Tool).Validate()`：
+  1. `validateToolName(name string) error`：
+     - 若 `name == ""` 返回 `errors.New("tool name is required")`；
+     - 若 `strings.IndexFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) != -1`，返回 `fmt.Errorf("tool name %q must not contain whitespace or control characters", name)`（同时拦截纯空白、首尾空格、中间空格/换行与控制字符）；
+     - 返回 `nil`。
+  2. `(*Tool).Validate()`：
      - 若 `t == nil`：返回 `errors.New("tool is nil")`。
-     - 校验 `t.Name`：若 `strings.TrimSpace(t.Name) == ""` 返回 `errors.New("tool name is required")`；若 `strings.TrimSpace(t.Name) != t.Name` 返回 `fmt.Errorf("tool name %q must not have leading or trailing whitespace", t.Name)`。
+     - 调用 `if err := validateToolName(t.Name); err != nil { return err }`。
      - 调用 `validateToolParametersSchema(t.Parameters)`，若出错包装为 `fmt.Errorf("tool %q parameters: %w", t.Name, err)`。
-  2. `validateToolParametersSchema(raw json.RawMessage)`（只做语法与基础 JSON Schema 结构检查，绝不修改 `raw`）：
+  3. `isValidJSONSchemaPrimitiveType(typ string) bool`：
+     - 仅允许 JSON Schema 标准 7 种基础类型：`"object"`、`"array"`、`"string"`、`"number"`、`"integer"`、`"boolean"`、`"null"`（精准拦截手写常见的 `"int"`、`"float"`、`"bool"` 笔误）。
+  4. `validatePropertyTypeField(rawType json.RawMessage) error`：
+     - `trimmed := bytes.TrimSpace(rawType)`；若为空或 `"null"` 返回错误；
+     - 若 `trimmed[0] == '"'`：反序列化为 `string` 并校验 `isValidJSONSchemaPrimitiveType`；
+     - 若 `trimmed[0] == '['`：反序列化为 `[]string`，要求 `len > 0`、无重复且每项均满足 `isValidJSONSchemaPrimitiveType`（兼容 `["string", "null"]` 联合可空属性）；
+     - 其余形态返回 `"property type must be a valid JSON Schema type string or non-empty array of type strings"`。
+  5. `validateToolParametersSchema(raw json.RawMessage)`（只做语法与基础 JSON Schema 结构检查，绝不修改 `raw`）：
      - `trimmed := bytes.TrimSpace(raw)`；若 `len(trimmed) == 0` 返回 `"schema is required"`；若 `trimmed[0] != '{'` 返回 `"schema must be a JSON object"`。
      - 用 `var root map[string]json.RawMessage` 执行 `json.Unmarshal(trimmed, &root)`；失败或 `root == nil` 返回 `"invalid JSON object"`。
      - **校验根 `"type"`**：查找 `rawType, ok := root["type"]`；若 `!ok` 返回 `"root schema must declare \"type\": \"object\""`；反序列化 `var schemaType string`：若失败或 `schemaType != "object"` 返回 `"root schema type must be \"object\""`。
-     - **若存在 `"properties"` 键**：不可为 `null`，必须能反序列化为 `map[string]json.RawMessage`；遍历每个属性定义，值必须是非空合法 JSON 对象 `{...}` 或布尔 Schema（`true`/`false`），拒绝 `null`、数组或字符串/数字字面量；若某属性对象内含 `"enum"`，校验其为非空 JSON 数组 `[]json.RawMessage`。
-     - **若存在 `"required"` 键**：不可为 `null`，必须能反序列化为 `[]string`（拦截把 `"required": "city"` 写成字符串或 `[123]` 的常见笔误），且数组内不能有空字符串或重复属性名。
-     - **若存在 `"additionalProperties"` 键**：去空白后必须为 `"true"`、`"false"` 或合法 JSON 对象 `{...}`（拦截 `"additionalProperties": "false"` 字符串或 `null`）。
+     - **若存在 `"properties"` 键**：不可为 `null`，必须能反序列化为 `map[string]json.RawMessage`；遍历每个属性名与定义：
+       - 属性名不能为空串 `""`；
+       - 属性值去空白后若是 `"true"` / `"false"`（合法布尔 Schema）放行；若以 `'{'` 开头，反序列化为 `map[string]json.RawMessage`（非 `nil`）：若内含 `"type"` 键则调用 `validatePropertyTypeField` 校验，若内含 `"enum"` 键则校验其为非空 JSON 数组 `[]json.RawMessage`；其余值（`null`、数组、字符串、数字）一律报错。
+     - **若存在 `"required"` 键**：不可为 `null`，必须能反序列化为 `[]string`（拦截 `"required": "city"` 或 `[123]`），且数组内不能有空字符串或重复属性名。
+     - **若存在 `"additionalProperties"` 键**：去空白后必须为 `"true"`、`"false"` 或合法 JSON 对象 `{...}`（拦截 `"additionalProperties": "false"` 字符串或 `null`）；同时记录 `disallowAdditional := string(trimmedAP) == "false"`。
+     - **一致性交叉检查**：若 `disallowAdditional` 为真且 `len(requiredList) > 0`，要求 `requiredList` 中的每个字段名都存在于根 `propertiesMap` 中（否则该对象 Schema 在逻辑上永远无法被满足）。
      - **若根对象存在 `"enum"` 键**：必须为非空 JSON 数组 `[]json.RawMessage`。
      - 返回 `nil`。
-  3. `NewTool(name, description, parameters)`：
-     - 构造 `Tool{Name: name, Description: description, Parameters: bytes.Clone(bytes.TrimSpace(parameters))}`（若原始 `parameters` 为空则保持 `nil` 让 `Validate` 报错），调用 `Validate()` 通过后返回。
+  6. `NewTool(name, description, parameters)`：
+     - 若 `len(bytes.TrimSpace(parameters)) > 0` 则克隆 `bytes.Clone(bytes.TrimSpace(parameters))`，构造 `Tool` 后调用 `Validate()` 通过后返回。
 
 ### 函数（2）：`ToolChoice` 构造辅助函数、`IsZero` 与 `Validate`（`ai/chat/options.go`）
 - **签名**：
@@ -252,7 +275,7 @@ type wireNamedToolFunction struct {
      - 若 `tc.IsZero()`：返回 `nil`（未指定合法）。
      - `switch tc.Mode`：
        - `case ToolChoiceAuto, ToolChoiceNone, ToolChoiceRequired`：若 `tc.ToolName != ""` 返回错误（非指定工具模式不能附带 `ToolName`）；返回 `nil`。
-       - `case ToolChoiceNamed`：若 `strings.TrimSpace(tc.ToolName) == ""` 返回 `"tool_choice tool_name is required when mode is \"tool\""`；若 `strings.TrimSpace(tc.ToolName) != tc.ToolName` 返回首尾空白错误；返回 `nil`。
+       - `case ToolChoiceNamed`：调用 `if err := validateToolName(tc.ToolName); err != nil { return fmt.Errorf("tool_name: %w", err) }`；返回 `nil`。
        - `default`：返回 `fmt.Errorf("invalid tool_choice mode %q", tc.Mode)`（含 `Mode == ""` 但 `ToolName != ""` 的情况）。
 
 ### 函数（3）：更新 `(*Request).Validate`（`ai/chat/request.go`）
@@ -260,7 +283,7 @@ type wireNamedToolFunction struct {
   1. 保留原有 `Model` 与 `Messages` 校验。
   2. 声明 `seenTools := make(map[string]int, len(r.Tools))`，遍历 `r.Tools`：
      - 调用 `tool.Validate()`，失败收集 `fmt.Errorf("tools[%d]: %w", i, err)`；
-     - 若 `tool.Name` 非空且已在 `seenTools` 出现过（设首次下标 `firstIdx`），收集 `fmt.Errorf("tools[%d]: duplicate tool name %q (already declared at tools[%d])", i, tool.Name, firstIdx)`；否则记录 `seenTools[tool.Name] = i`。
+     - 独立检查 `if validateToolName(tool.Name) == nil`（即便该工具的 `Parameters` 校验失败，只要名称本身合法仍登记名称）：若已在 `seenTools` 出现过（首次下标 `firstIdx`），收集 `fmt.Errorf("tools[%d]: duplicate tool name %q (already declared at tools[%d])", i, tool.Name, firstIdx)`；否则记 `seenTools[tool.Name] = i`。
   3. 调用 `if err := r.ToolChoice.Validate(); err != nil { errs = append(errs, fmt.Errorf("tool_choice: %w", err)) }`，若 `ToolChoice` 自身合法且 `!r.ToolChoice.IsZero()`：
      - 若 `len(r.Tools) == 0`：收集 `errors.New("tool_choice requires at least one tool in tools")`；
      - 若 `r.ToolChoice.Mode == ToolChoiceNamed` 且 `len(r.Tools) > 0`：检查 `_, ok := seenTools[r.ToolChoice.ToolName]`，若不存在则收集 `fmt.Errorf("tool_choice references undeclared tool %q", r.ToolChoice.ToolName)`。
@@ -276,7 +299,12 @@ type wireNamedToolFunction struct {
   1. `convertTools`：
      - 若 `len(tools) == 0`：返回 `nil, "", ""`。
      - 预分配 `out := make([]wireTool, 0, len(tools))`，遍历每个 `t`：
-       - 检查 `strict` 兼容：若 `t.Strict != nil && *t.Strict && supportsStrictTools != nil && !*supportsStrictTools`，返回 `nil, aierr.KindUnsupported, fmt.Sprintf("tool %q requests strict schema validation, which is not supported by target gateway", t.Name)`（若 `t.Strict != nil && !*t.Strict && supportsStrictTools != nil && !*supportsStrictTools` 时同样不能发送网关不认识的 `"strict"` 字段，直接省略 `Strict: nil` 即可表达非严格模式；或仅在 `supportsStrictTools == nil || *supportsStrictTools` 时拷贝 `strictPtr`）；
+       - 按唯一定死的 6 格矩阵计算 `var strictPtr *bool`：
+         - 当 `t.Strict != nil`：
+           - 若 `supportsStrictTools != nil && !*supportsStrictTools`：
+             - 若 `*t.Strict` 为 `true`：返回 `nil, aierr.KindUnsupported, fmt.Sprintf("tool %q requests strict schema validation, which is not supported by target gateway", t.Name)`；
+             - 若 `*t.Strict` 为 `false`：保持 `strictPtr = nil`（目标网关本身即为非严格模式，省略不支持的 `"strict"` 字段避免未知字段 400）；
+           - 其余情况（`supportsStrictTools == nil || *supportsStrictTools`）：克隆布尔值 `v := *t.Strict; strictPtr = &v`（隔离外部指针修改）；
        - 克隆 `params := bytes.Clone(bytes.TrimSpace(t.Parameters))`；
        - 构造 `wireTool{Type: "function", Function: wireToolFunction{Name: t.Name, Description: t.Description, Parameters: params, Strict: strictPtr}}` 追加到 `out`。
      - 返回 `out, "", ""`。
@@ -288,7 +316,7 @@ type wireNamedToolFunction struct {
        - `ToolChoiceRequired` → `"required", "", ""`
        - `ToolChoiceNamed` → `wireNamedToolChoice{Type: "function", Function: wireNamedToolFunction{Name: tc.ToolName}}, "", ""`
        - `default` → `nil, aierr.KindValidation, fmt.Sprintf("unsupported tool_choice mode %q", tc.Mode)`。
-  3. 在 `openaichat/request.go` 的 `buildWireRequest`（已先运行 `req.Validate()` 拦截所有本地契约错误）中调用 `convertTools` 与 `convertToolChoice`，写入 `wireReq.Tools` 与 `wireReq.ToolChoice`；`Adapter` 保存 `opts Options` 并传给 `newHTTPRequest` / `buildWireRequest`。
+  3. 在 `openaichat/request.go` 的 `buildWireRequest(target, req, stream, opts)`（已先运行 `req.Validate()` 拦截所有本地契约错误）中调用 `convertTools(req.Tools, opts.SupportsStrictTools)` 与 `convertToolChoice(req.ToolChoice)`，写入 `wireReq.Tools` 与 `wireReq.ToolChoice`；`Adapter` 保存完整的 `opts Options` 并传给 `newHTTPRequest` / `buildWireRequest`。
 
 ---
 
@@ -352,21 +380,21 @@ type wireNamedToolFunction struct {
 
 | 顺序 | 本步只做的事情 | 自检要点 |
 |---|---|---|
-| 1 | 完成 `ai/chat/tool.go`、`ai/chat/options.go` 与 `ai/chat/request.go` | 独立验证空名、重名、非法 JSON / 非对象 Schema、错误类型关键字、未声明工具引用、无工具时传 `ToolChoice` 均在 `Validate()` 失败 |
-| 2 | 完成 `ai/api/openaichat/compat.go`、`tools.go`、`request.go`、`adapter.go` 串联 | 本地 `httptest` 捕获实际发出的 HTTP 请求 JSON：核对 `tools` 包装层、Schema 字节无损保留、四种 `ToolChoice` 形态与未指定省略、以及 `SupportsStrictTools=false` 时的 `KindUnsupported` 报错 |
+| 1 | 完成 `ai/chat/tool.go`、`ai/chat/options.go` 与 `ai/chat/request.go` | 独立验证空名、含空白/控制字符工具名、重名、非法 JSON / 非对象 Schema、错误属性类型（如 `"int"`）、矛盾 `required`、未声明工具引用、无工具时传 `ToolChoice` 均在 `Validate()` 失败 |
+| 2 | 完成 `ai/api/openaichat/compat.go`、`tools.go`、`request.go`、`adapter.go` 串联 | 本地 `httptest` 捕获实际发出的 HTTP 请求 JSON：核对 `tools` 包装层、Schema 字节无损保留、四种 `ToolChoice` 形态与未指定省略、以及 `SupportsStrictTools=false` 时的 6 格矩阵行为 |
 
 ## 验收场景
 
-1. **原生工具定义准确映射**：通过 `ai.Client` 发送带 `Tools` 的请求，服务端收到的 JSON 准确映射为 `tools[i] = {"type": "function", "function": {"name": ..., "description": ..., "parameters": ...}}`；`Tool.Strict == nil` 时不发送 `"strict"` 字段，显式设置 `Strict: true` 时正确输出 `"strict": true`（且当网关配置 `SupportsStrictTools: false` 时在发请求前报 `KindUnsupported`）。
-2. **发请求前拦截全部非法输入（零网络请求发出）**：空工具名、首尾空白工具名、同一请求内重复工具名、空/非法 JSON、非对象或缺少 `"type": "object"` 的 Schema、形态错误的 `properties`/`required`/`additionalProperties`/`enum`、无工具却设置 `ToolChoice`、以及 `NamedToolChoice` 指定不存在的工具名，均在本地发请求前失败（HTTP 服务端收到请求数为 `0`）。
+1. **原生工具定义准确映射**：通过 `ai.Client` 发送带 `Tools` 的请求，服务端收到的 JSON 准确映射为 `tools[i] = {"type": "function", "function": {"name": ..., "description": ..., "parameters": ...}}`；`Tool.Strict == nil` 时不发送 `"strict"` 字段，显式设置 `Strict: true` 时正确输出 `"strict": true`（且当网关配置 `SupportsStrictTools: false` 时对 `Strict: true` 在发请求前报 `KindUnsupported`，对 `Strict: false` 省略该字段）。
+2. **发请求前拦截全部非法输入（零网络请求发出）**：空工具名、含空白或控制字符的工具名、同一请求内重复工具名、空/非法 JSON、非对象或缺少 `"type": "object"` 的 Schema、形态错误的 `properties`/`required`/`additionalProperties`/`enum`、属性类型笔误（如 `"int"`/`"bool"`）、`additionalProperties: false` 下不存在于 `properties` 的 `required`、无工具却设置 `ToolChoice`、以及 `NamedToolChoice` 指定不存在的工具名，均在本地发请求前失败（HTTP 服务端收到请求数为 `0`）。
 3. **未指定 `ToolChoice` 与显式模式严格区分**：未指定时线上 JSON 不含 `"tool_choice"`；显式 `none`、`auto`、`required` 与 `NamedToolChoice("get_weather")` 分别准确编码为对应字符串或 `{"type":"function","function":{"name":"get_weather"}}`。
-4. **Schema 约束完整无损保留**：调用方 Schema 中的 `required`、`enum`、`additionalProperties`、嵌套属性说明及大整数边界在发出的 JSON 中原样保留，不被删除或篡改，且外部修改原字节切片不影响已构造的 `Tool`。
+4. **Schema 约束完整无损保留**：调用方 Schema 中的 `required`、`enum`、`additionalProperties`、嵌套属性说明及大整数边界在发出的 JSON 中原样保留，不被删除或篡改，且外部修改原字节切片或 `*bool` 指针不影响已构造/转换的数据。
 
 ## 与后续任务的分工
 
 | 任务 | 后续负责什么 |
 |---|---|
-| T14 | 在 `ai/chat` 与 `openaichat` 表达模型返回的 `ToolCall` 与调用方回传的 `ToolResult` 两轮完整历史（放开 T07 非流式 `tool_calls` 拦截） |
+| T14 | 在 `ai/chat` 与 `openaichat` 表达模型返回的 `ToolCall` 与调用方回传的 `ToolResult` 两轮完整历史（在 `messages.go` 与流式响应汇总中打通工具消息闭环） |
 | T15 | 在 `chat.Event` 与 `openaichat/stream.go` 放开并实现流式多路交错 `delta.tool_calls` 参数拼接与截断判定 |
 | T17 | 在 `agent` 运行时执行工具前，校验模型实际生成的参数 JSON 是否符合 `Tool.Parameters` 声明的 Schema |
 
@@ -378,3 +406,14 @@ type wireNamedToolFunction struct {
 4. 本卡的 `validateToolParametersSchema` 与后续 T17 的 Schema 校验各自负责检查什么对象？为什么要在发请求前先做一层基础 Schema 结构检查？
 
 完成标准是 `ai/chat`、`ai/api/openaichat` 与 `ai` 端到端通过上述全部验收场景（含 `-race` 检查）。理解问题保留为学习核对，不预先标记掌握。
+
+## 本次实现与验收记录（2026-12-06）
+
+- **代码提交**：`sion-core` 提交并推送为 `3bef208`（`feat(chat,openaichat): 实现公共工具声明、选择策略与原生请求映射（T13）`）。
+- **涉及文件**：`ai/chat/tool.go`、`ai/chat/options.go`、`ai/chat/request.go`、`ai/api/openaichat/compat.go`、`ai/api/openaichat/tools.go`、`ai/api/openaichat/request.go`、`ai/api/openaichat/adapter.go`（同步更新 `README.md` 与 `AGENTS.md`）。
+- **验证证据**：
+  1. 使用外部测试包 `package chat_test` 与 `package openaichat_test` 运行 `go test -race -coverprofile=... ./...`：`ai/chat/options.go` 全部 6 个导出函数/方法、`NewTool`、`(*Tool).Validate`、`validateToolName`、`isValidJSONSchemaPrimitiveType`、`cloneBoolPtr`、`cloneOptions` 语句覆盖率均为 **100.0%**，`validatePropertyTypeField` **95.8%**、`validateToolParametersSchema` **94.4%**、`convertTools` **91.7%**。
+  2. 通过本地 `httptest` 捕获 `ai.Client.Chat` 发出的实际请求 JSON：验证未传工具时省略 `tools` 与 `tool_choice`；声明工具时准确映射为 `{"type":"function","function":{"name":...,"description":...,"parameters":...}}`（空描述省略 `description`）；零值 `ToolChoice{}` 省略 `tool_choice`，显式 `none` / `auto` / `required` 与 `NamedToolChoice("get_weather")` 精确编码不混淆。
+  3. 验证 Schema 中的 `required`、`enum`、`additionalProperties: false`、`$defs`、`anyOf`、布尔属性 Schema 与超 `float64` 精度的 64 位整数（`9007199254740993`）原样无损透传，且外部修改切片或 `*bool` 指针不影响已构造/冻结的数据。
+  4. 验证 40+ 组非法工具名（空串、首尾/内部空白、控制字符）、非法 Schema（非对象、缺少 `"type":"object"`、属性类型笔误如 `"int"`/`"bool"`、`additionalProperties: false` 下自相矛盾的 `required` 等）、重名工具、无工具携带 `ToolChoice`、引用未声明工具，以及 `SupportsStrictTools=false` 网关上请求 `Strict=true`（报 `KindUnsupported`）均在发请求前本地拦截，服务端请求计数为 `0`。按约定清理临时单测后复跑 `gofmt -l ai && go vet ./... && go test ./...` 全部通过。
+- **尚未完成的边界**：模型返回 `ToolCall` 与调用方回传 `ToolResult` 的两轮历史表达（T14）、流式 `delta.tool_calls` 事件增量与截断判定（T15）、运行时执行前参数对照 Schema 校验（T17）留待后续任务；理解核对问题保留待完成。下一项开发任务为 **[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)**。
