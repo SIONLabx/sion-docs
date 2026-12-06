@@ -2,7 +2,7 @@
 
 # T16：先做一个只调用一次模型的 Agent
 
-状态：待开始。更新于 2026-12-06。前置任务：[T09：通过 ai.Client 完成统一调用](T09-ai-client-chat.md)（`64787dd`）、[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)（`5fe6add`）、[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)（`c6e5392`）。所属阶段：[第三阶段：逐步实现 Agent Runtime，T16—T22](03-agent-runtime.md)（**本阶段首卡**）。
+状态：功能验证已完成（`3e0d654`），理解核对待完成。更新于 2026-12-06。前置任务：[T09：通过 ai.Client 完成统一调用](T09-ai-client-chat.md)（`64787dd`）、[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)（`5fe6add`）、[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)（`c6e5392`）。所属阶段：[第三阶段：逐步实现 Agent Runtime，T16—T22](03-agent-runtime.md)（**本阶段首卡**）。
 
 前两个阶段已经把单次模型调用层 `ai` 打通：调用方可以通过 `ai.Client` 发出对话请求、消费 SSE 流、表达工具声明与两轮历史，并能依靠 `ToolCall.Complete`、`(*ToolCall).IsExecutable` 与 `(*Response).CanExecuteToolCalls` 区分正常工具调用与被截断/损坏的输出。从本卡开始进入 `agent` 包——**先不注册和执行工具，也不写自动多轮循环**，只把 `agent.Agent` 的依赖注入接口、运行配置校验、单次 `Run` 内存隔离快照、context 取消边界以及明确的 `StopReason` 结果契约立稳。本次不主动生成 Go 源码。
 
@@ -244,3 +244,13 @@ func (a *Agent) Run(ctx context.Context, input RunInput) (RunResult, error)
 3. 为什么 `RunOptions.MaxModelCalls` 使用 `*int` 而不是普通的 `int`？如果直接用 `int` 并约定“`<= 0` 都当成默认值 8”，会掩盖什么真实工程 bug？
 
 完成标准是 `agent` 包独立单测及与 `*ai.Client` 组合的本地端到端验收场景全部通过（含 `-race` 与包依赖方向检查）。理解问题保留为学习核对，不预先标记掌握。
+
+## 本次实现与验收记录（2026-12-06）
+
+- **代码提交**：`sion-core` 提交并推送为 `3e0d654`（`feat(agent): 实现单轮运行入口、配置预算校验与停止原因判定（T16）`）。
+- **涉及文件**：`agent/client.go`、`agent/options.go`、`agent/result.go`、`agent/state.go`、`agent/agent.go`（同步更新 `README.md` 与 `AGENTS.md`）。
+- **验证证据**：
+  1. 包依赖红线检查：`go list -deps ./agent` 确认 `agent` 仅依赖标准库及 `ai/aierr`、`ai/chat`、`ai/usage`，零导入 `ai` 入口包与任何 `ai/api/*` 协议子包；外部测试包静态断言 `var _ agent.ModelCaller = (*ai.Client)(nil)` 成立。
+  2. 语句覆盖率与并发安全：`go test -race -coverprofile=... ./agent` 整包语句覆盖率达 **98.0%**，24 个函数中 `New`、`classifyContextError`、`classifyCallError`、`finalizeSingleTurnResponse`、`invalidModelOutputError`、`isNilModelCaller`、`validateRunOptions`、`resolveRunOptions`、`newRunState`、`buildResult`、`cloneUsage`、`cloneResponse`、`hasPartialResponseData` 等 **21 个函数达 100.0%**，`Run` 达 **96.9%**。
+  3. 完整跑通全部 5 项验收场景：真实 `*ai.Client` + `httptest` 单轮文本完成（稀疏 `Usage` 缺失子项保持 `nil`）；工具调用返回 `StopReasonToolCallsPending`；请求前与请求中取消/超时传播及 `PartialResponse` 保留（含底层错误未直接 wrap `ctx.Err()` 时的原因链兜底）；20 个 goroutine 并发复用同一 `*Agent` 及输入/输出切片篡改隔离；前置拒绝 nil / typed-nil `Caller`、非正 `MaxModelCalls`、非空 `Request.Tools` / `Request.ToolChoice` 以及准确区分 `StopReasonOutputLimit`（含携带语法合法工具参数的 `length` 截断）与 `StopReasonInvalidModelOutput`。按约定清理临时单测后复跑全模块检查通过。
+- **后续衔接**：进入 **[T17：注册工具，并在执行前验证参数](03-agent-runtime.md#t17注册工具并在执行前验证参数)**；理解核对问题保留待完成。
