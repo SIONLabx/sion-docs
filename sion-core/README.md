@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，T06 Chat Completions 文本请求编码与 `*http.Request` 构造在 `bdc8769` 完成并跑通本地验收（`ai/api/openaichat` 覆盖率 96.9%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。下一项开发任务为 T07 解析完整响应、usage 与错误。[T06 验收记录](tasks/T06-openai-chat-request.md#本次实现与验收记录2026-12-06)
+2026-12-06，T07 Chat Completions 完整响应解码、`usage` 降级诊断与非 2xx 错误还原在 `9c09a75` 完成并跑通本地 29 项验收子用例（`response.go` 语句覆盖率约 97.8%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。下一项开发任务为 T08 adapter 完成一次 HTTP 调用。[T07 验收记录](tasks/T07-openai-chat-response.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，T06 Chat Completions 文本请求编码与 `*http.Request` 构造在 `bdc8769` 完成并跑通本地验收（`ai/api/openaichat` 覆盖率 96.9%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。[T06 验收记录](tasks/T06-openai-chat-request.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，T05 流优先对话协议接口、`Complete` 与 `HTTPDoer` 在 `04ddcb1` 完成并跑通本地契约验收（`ai/api` 覆盖率 100%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。[T05 验收记录](tasks/T05-protocol-http.md#本次实现与验收记录2026-12-06)
 
@@ -49,7 +51,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · T07 还原完整回答、usage 与错误](tasks/01-first-chat.md#t07还原完整回答usage-与错误)
+- [下一项开发任务 · T08 adapter 完成一次 HTTP 调用](tasks/01-first-chat.md#t08adapter-完成一次-http-调用)
+- [已完成响应解析验收的 T07 完整回答、usage 与错误还原](tasks/T07-openai-chat-response.md#本次实现与验收记录2026-12-06)
 - [已完成请求构造验收的 T06 文本请求转换](tasks/T06-openai-chat-request.md#本次实现与验收记录2026-12-06)
 - [已完成契约验收的 T05 协议接口与 HTTP 契约](tasks/T05-protocol-http.md#本次实现与验收记录2026-12-06)
 - [已完成公共类型与 Resolve 迁移的 E01](tasks/E01-unified-errors.md#本次实现记录)

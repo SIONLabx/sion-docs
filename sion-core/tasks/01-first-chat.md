@@ -174,7 +174,9 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 ## T07：还原完整回答、usage 与错误
 
-**状态：待开始。前置任务：T02、T03、T05、T06。用户可见目标：** 调用方获得完整且含义明确的响应；有结果被截断或格式不受支持时能够发现。
+> 细化实施卡：[T07：还原完整回答、usage 与错误](T07-openai-chat-response.md)
+
+**状态：功能验证已完成（`9c09a75`），理解核对待完成。前置任务：T02、T03、E01、T05、T06。用户可见目标：** 调用方获得完整且含义明确的响应；有结果被截断或格式不受支持时能够发现。
 
 **实现位置：** [openaichat/response.go](../../../sion-core/ai/api/openaichat/response.go)，响应样本保存在本 adapter 的 testdata/responses。
 
