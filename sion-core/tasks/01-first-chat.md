@@ -2,7 +2,7 @@
 
 # 第一阶段：完成第一条文本调用
 
-状态（2026-12-06）：T01 已在提交 `79700f2` 完成本地功能验证；T02 实现已提交为 `21a7df5`，待行为验收；T03 已通过本地功能验证，临时测试按用户要求删除，实现已提交并推送为 `5fae0a6`；T04 在 `7b8b0f5` 通过功能验收，理解核对待完成，临时测试按用户要求在验证通过后删除。E01 的公共错误类型与 Resolve 迁移已在 `66d87ec` 完成，理解核对待完成。T05 已在提交 `04ddcb1` 完成实现与本地契约验收（`ai/api` 语句覆盖率 100%），临时测试按用户要求删除，理解核对待完成。下一项开发任务为 T06。目标是让调用方配置一个入口，使用 SDK 组织纯文本消息，通过 OpenAI Chat Completions 协议获得完整文本结果、usage 和调用元信息。先用本地 HTTP 服务验证；真实模型调用另行确认入口与模型，不作为每个小任务的前置条件。
+状态（2026-12-06）：T01 已在提交 `79700f2` 完成本地功能验证；T02 实现已提交为 `21a7df5`，待行为验收；T03 已通过本地功能验证，临时测试按用户要求删除，实现已提交并推送为 `5fae0a6`；T04 在 `7b8b0f5` 通过功能验收，理解核对待完成，临时测试按用户要求在验证通过后删除。E01 的公共错误类型与 Resolve 迁移已在 `66d87ec` 完成，理解核对待完成。T05 已在提交 `04ddcb1` 完成实现与本地契约验收（`ai/api` 语句覆盖率 100%），临时测试按用户要求删除，理解核对待完成。T06 已在提交 `bdc8769` 完成实现与本地请求构造验收（`ai/api/openaichat` 语句覆盖率 96.9%），临时测试按用户要求删除，理解核对待完成。下一项开发任务为 T07。目标是让调用方配置一个入口，使用 SDK 组织纯文本消息，通过 OpenAI Chat Completions 协议获得完整文本结果、usage 和调用元信息。先用本地 HTTP 服务验证；真实模型调用另行确认入口与模型，不作为每个小任务的前置条件。
 
 主线编号保持 T01—T09，当前建议实施顺序为 T01 → T02 → T03 → T04 → E01 → T05 → T06 → T07 → T08 → T09。E01 是 T04 完成后的独立错误契约任务，T04 本身不依赖它。每次只拿一张需求卡实现、测试和审阅，完成后再细化下一张；本文件的字段和方法名称是建议，尚未发布为稳定 API。
 
@@ -149,18 +149,14 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 ## T06：把统一文本请求转换为原生请求
 
-**状态：待开始。前置任务：T05。用户可见目标：** 调用方只构造统一消息，adapter 输出正确的 Chat Completions 请求，无需手拼厂商 JSON。
+**状态：功能实现与本地请求构造验收已完成，提交并推送为 `bdc8769`，临时单测按用户要求在验证后删除，理解核对待完成。前置任务：T05（已在 `04ddcb1` 完成）。用户可见目标：** 调用方只构造统一消息，adapter 输出正确的 Chat Completions 请求，无需手拼厂商 JSON。详细分步约束、错误分类、参考源码对照与验收记录见独立任务卡 [T06：把统一文本请求转换为原生请求](T06-openai-chat-request.md)。
 
 **实现位置：** [openaichat/messages.go](../../../sion-core/ai/api/openaichat/messages.go)、[request.go](../../../sion-core/ai/api/openaichat/request.go)，请求样本保存在本 adapter 的 testdata/requests。
 
 | 转换对象 | 建议与语义 |
 |---|---|
-| model | 使用 Request 中原始模型 ID；Target 与 Request 的模型必须一致，不允许两套值悄悄分叉 |
-| messages | 保留外层顺序和角色；本期 system 明确映射为原生 system |
-| content | 单个 Text 块可编码为字符串；多个 Text 块按内容块列表编码，保留边界及顺序 |
-| stream | 本期明确使用非流式请求，不添加流式专用选项 |
-| Endpoint 与 headers | 来自有效 Target，设置 JSON 内容类型和配置的认证；不读取环境变量补凭证 |
-| 私有请求构造帮助 | 从 Target/Request 得到可发送的 HTTP 请求或原生请求数据；不执行网络 |
+| `messages.go` 类型与函数 | 非导出的 `wireMessage`、`wireContentPart`，以及 `convertMessages`、`mapRole`、`convertContent`（保留外层顺序和角色；本期 `system` 映射为 `"system"`；单块编码为字符串，多块编码为块数组） |
+| `request.go` 类型与函数 | 非导出的 `wireRequest`（显式 `"stream": false`），以及 `buildWireRequest`、`newHTTPRequest`、`requestError`（校验 Target/Request 一致性、克隆请求头、设置 JSON 内容类型，不读环境变量，不执行网络） |
 
 **方案与模式：** Adapter 内部的纯转换逻辑，原生请求类型留在本 package。默认 system → system；需要 developer 角色的目标，必须在后续兼容任务中显式配置并测试，不能基于模型名偷偷切换。已知当前无法满足的要求返回明确错误。
 

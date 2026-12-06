@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，T05 流优先对话协议接口、`Complete` 与 `HTTPDoer` 在 `04ddcb1` 完成并跑通本地契约验收（`ai/api` 覆盖率 100%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。下一项开发任务为 T06 编码原生文本请求。[T05 验收记录](tasks/T05-protocol-http.md#本次实现与验收记录2026-12-06)
+2026-12-06，T06 Chat Completions 文本请求编码与 `*http.Request` 构造在 `bdc8769` 完成并跑通本地验收（`ai/api/openaichat` 覆盖率 96.9%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。下一项开发任务为 T07 解析完整响应、usage 与错误。[T06 验收记录](tasks/T06-openai-chat-request.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，T05 流优先对话协议接口、`Complete` 与 `HTTPDoer` 在 `04ddcb1` 完成并跑通本地契约验收（`ai/api` 覆盖率 100%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。[T05 验收记录](tasks/T05-protocol-http.md#本次实现与验收记录2026-12-06)
 
 2026-12-05，E01 的公共错误类型与 Resolve 迁移在 `66d87ec` 完成，理解核对待完成；单测按用户要求在提交前删除。[E01 实现记录](tasks/E01-unified-errors.md#本次实现记录)
 
@@ -47,7 +49,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · T06 把统一文本请求转换为原生请求](tasks/01-first-chat.md#t06把统一文本请求转换为原生请求)
+- [下一项开发任务 · T07 还原完整回答、usage 与错误](tasks/01-first-chat.md#t07还原完整回答usage-与错误)
+- [已完成请求构造验收的 T06 文本请求转换](tasks/T06-openai-chat-request.md#本次实现与验收记录2026-12-06)
 - [已完成契约验收的 T05 协议接口与 HTTP 契约](tasks/T05-protocol-http.md#本次实现与验收记录2026-12-06)
 - [已完成公共类型与 Resolve 迁移的 E01](tasks/E01-unified-errors.md#本次实现记录)
 - [已通过功能验收的 T04 目标解析](tasks/T04-provider-target.md#本次功能验收记录)
