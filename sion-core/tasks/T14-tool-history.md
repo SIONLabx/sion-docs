@@ -2,7 +2,7 @@
 
 # T14：完整表达一次工具调用及其结果历史
 
-状态：待开始。更新于 2026-12-06。前置任务：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（`cb2cf5e`）、[T13：向模型声明一个工具](T13-declare-tool.md)（`3bef208`）。所属阶段：[第二阶段：流式文本与工具历史，T10—T15](02-stream-tools.md)。
+状态：功能验证已完成（`5fe6add`），理解核对待完成。更新于 2026-12-06。前置任务：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（`cb2cf5e`）、[T13：向模型声明一个工具](T13-declare-tool.md)（`3bef208`）。所属阶段：[第二阶段：流式文本与工具历史，T10—T15](02-stream-tools.md)。
 
 在 [T13](T13-declare-tool.md) 中，调用方已经可以向模型声明工具列表与 `ToolChoice`。本卡打通**手动两轮工具调用闭环**：第一轮模型返回单个或多个工具调用（可与前导文本共存），调用方从 `chat.Response` 中读取 `ToolCall`，在本地手动得出工具结果后构造关联原调用 ID 的 `ToolResult` 消息，连同完整的 `Assistant` 消息一起放回第二轮 `chat.Request.Messages` 再次请求模型。本卡只负责单次调用契约与两轮历史表达，不自动执行工具（归属第三阶段 `agent`），也不向 `chat.Event` 暴露流式工具参数增量事件（归属 [T15](02-stream-tools.md#t15拼接工具参数流区分完整与截断)）。本次不主动生成 Go 源码。
 
@@ -464,3 +464,14 @@ data: [DONE]
 4. OpenAI Chat Completions 的 `role: "tool"` 消息和 Anthropic Messages 的 `tool_result` 内容块在表达 `ToolResult.IsError` 时有什么协议差异？为什么公共层依然要保留布尔字段 `IsError`？
 
 完成标准是 `ai/chat`、`ai/api/openaichat` 与 `ai` 端到端通过上述全部验收场景（含 `-race` 检查）。理解问题保留为学习核对，不预先标记掌握。
+
+## 本次实现与验收记录（2026-12-06）
+
+- **代码提交**：`sion-core` 提交并推送为 `5fe6add`（`feat(chat,openaichat): 实现工具调用与结果两轮历史表达及配对校验（T14）`）。
+- **涉及文件**：`ai/chat/content.go`、`ai/chat/message.go`、`ai/chat/request.go`、`ai/chat/stream.go`、`ai/api/openaichat/messages.go`、`ai/api/openaichat/response.go`、`ai/api/openaichat/stream.go`（同步更新 `README.md` 与 `AGENTS.md`）。
+- **验证证据**：
+  1. 使用外部测试包 `package chat_test` 与 `package openaichat_test` 运行 `go test -race -coverprofile=... ./ai/chat ./ai/api/openaichat`：`NewToolCallBlock`、`(*ToolCall).Validate`、`(*ToolCall).HasValidArguments`、`validateToolCallID`、`validateToolCallArgumentsJSON`、`cloneContentBlock`、`cloneResponse`、`formatUnresolvedToolCallIDs`、`validateToolHistory`、`isValidWireIdentifier`、`parseStreamToolArguments` 语句覆盖率均为 **100.0%**，`applyToolCallDeltas` 达 **97.6%**。
+  2. 端到端跑通 `ai.Client.Chat` 与 `ai.Client.StreamChat` 两轮手动闭环：第一轮流式拆帧接收含大整数 `9007199254740993` 的 `ToolCall`，手动构造 `ToolResult` 后发出第二轮请求，捕获的原生 JSON 中纯工具 `assistant` 消息干净省略 `content`、参数字符串保留完整整数精度、`role: "tool"` 消息通过 `tool_call_id` 准确关联且不发送未知 `is_error` 字段。
+  3. 验证前导文本与 3 个并行工具调用（含同名工具、错误结果 `IsError: true`、空标准输出 `""`）混合场景：`Response.Message.Content` 与第二轮 `assistant` 请求均严格保序并完整保留前导文本，空输出工具结果准确序列化为 `"content": ""`。
+  4. 验证半截 JSON、尾随多余 token、数组、标量与空串参数均保持 `ToolCall.Arguments == nil`（绝不伪造成 `{}`），完整保留 `RawArguments`、`ArgumentsError` 与 `tool_call.invalid_arguments` 诊断，且支持附带报错 `ToolResult` 在下一轮重放修正；全部 10 类非法历史配对在本地发请求前拦截（服务端请求数为 `0`），流中缺失/冲突 ID 或非法索引均报 `KindDecode` / `KindUnsupported`。按约定清理临时单测后复跑 `gofmt -l ai && go vet ./... && go test ./...` 全部通过。
+- **尚未完成的边界**：向 `chat.Event` 暴露实时 `tool_call_delta` 流式增量事件、多调用交错分片与中断流部分工具状态及输出长度截断不可执行标记归属 **[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)**；理解核对问题保留待完成。

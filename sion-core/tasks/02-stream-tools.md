@@ -2,7 +2,7 @@
 
 # 第二阶段：流式文本与工具历史
 
-T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）、T13（`3bef208`）已完成本地契约验收，当前推进 [T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
+T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）、T13（`3bef208`）、T14（`5fe6add`）已完成本地契约验收，当前进入本阶段收官任务 [T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
 
 ## T10：从字节流读出完整 SSE 帧
 
@@ -90,7 +90,7 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 
 ## T14：完整表达一次工具调用及其结果历史
 
-> 细化实施卡：[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)
+> 细化实施卡与验收记录：[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)（已完成，`5fe6add`）
 
 **前置：T13。文件：ai/chat/content.go、message.go、response.go；ai/api/openaichat/messages.go、response.go。**
 
@@ -109,6 +109,8 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 **边界与对照：** 只做手动两轮，自动执行归 agent。目标若已经要求推理状态重放，应把 T30 必需的最小部分提前完成，不能删除必要状态后宣称第二轮已支持。[Pi 历史转换](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/api/transform-messages.ts#L91)。
 
 ## T15：拼接工具参数流，区分完整与截断
+
+> 细化实施卡：[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)
 
 **前置：T12、T14。文件：ai/chat/event.go；ai/api/openaichat/stream.go。**
 
