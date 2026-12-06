@@ -2,7 +2,7 @@
 
 # 第二阶段：流式文本与工具历史
 
-T10（`f16eb59`）、T11（`e8d8907`）已完成本地契约验收，当前推进 [T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
+T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）已完成本地契约验收，当前推进 [T13：向模型声明一个工具](T13-declare-tool.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
 
 ## T10：从字节流读出完整 SSE 帧
 
@@ -46,7 +46,7 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 
 ## T12：将 Chat Completions 文本流还原成完整结果
 
-> 细化实施卡：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)
+> 细化实施卡与验收记录：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（已完成，`cb2cf5e`）
 
 **前置：T09、T10、T11。文件：ai/api/openaichat/stream.go、response.go；ai/chat.go。**
 
@@ -69,6 +69,8 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 **对照：** [Pi Chat 流处理](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/api/openai-completions.ts#L542)。测试样本属于本地回放，不能称为真实入口验证。
 
 ## T13：向模型声明一个工具
+
+> 细化实施卡：[T13：向模型声明一个工具](T13-declare-tool.md)
 
 **前置：T03、T09。文件：ai/chat/tool.go、request.go、options.go；ai/api/openaichat/tools.go。**
 
