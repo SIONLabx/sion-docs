@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，第二阶段首卡 T10 协议无关拉取式 SSE 帧解码器（`ai/internal/sse/decoder.go`）在 `f16eb59` 完成并跑通逐字节分片与 `-race` 验收（全部 7 个函数/方法语句覆盖率 **100.0%**），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T11：约定调用方如何消费、结束和关闭对话流](tasks/T11-chat-stream-contract.md)**。[T10 验收记录](tasks/T10-sse-decoder.md#本次实现与验收记录2026-12-06)
+2026-12-06，第二阶段 T11 对话流事件结构与单消费者拉取流生命周期契约（`ai/chat/event.go`、`ai/chat/stream.go`、`ai/api/chat.go`）在 `e8d8907` 完成并跑通本地契约与 `-race` 验收（`ai/api` 语句覆盖率 100.0%，`stream.go` 语句覆盖率 99.1%），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T12：将 Chat Completions 文本流还原成完整结果](tasks/T12-openai-chat-stream.md)**。[T11 验收记录](tasks/T11-chat-stream-contract.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第二阶段首卡 T10 协议无关拉取式 SSE 帧解码器（`ai/internal/sse/decoder.go`）在 `f16eb59` 完成并跑通逐字节分片与 `-race` 验收（全部 7 个函数/方法语句覆盖率 **100.0%**），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T10 验收记录](tasks/T10-sse-decoder.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，**第一阶段（T01—T09 + E01）收官里程碑达成**：T09 `ai.Client` 配置冻结校验、内置/自定义协议分派与统一对话入口在 `64787dd` 完成并跑通本地端到端与 `-race` 并发验收（`ai` 包语句覆盖率 96.9%），临时单测按用户要求在验证后删除并复跑全模块检查通过。[T09 验收记录](tasks/T09-ai-client-chat.md#本次实现与验收记录2026-12-06)
 
@@ -57,7 +59,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · 第二阶段 T11 约定调用方如何消费、结束和关闭对话流](tasks/T11-chat-stream-contract.md)
+- [下一项开发任务 · 第二阶段 T12 将 Chat Completions 文本流还原成完整结果](tasks/T12-openai-chat-stream.md)
+- [已完成单消费者流契约验收的 T11 对话流事件与生命周期](tasks/T11-chat-stream-contract.md#本次实现与验收记录2026-12-06)
 - [已完成逐字节分片验收的 T10 SSE 帧解码器](tasks/T10-sse-decoder.md#本次实现与验收记录2026-12-06)
 - [第一阶段收官 · T09 通过 ai.Client 完成统一调用](tasks/T09-ai-client-chat.md#本次实现与验收记录2026-12-06)
 - [已完成 HTTP 调用与资源关闭验收的 T08 Adapter](tasks/T08-openai-chat-adapter.md#本次实现与验收记录2026-12-06)

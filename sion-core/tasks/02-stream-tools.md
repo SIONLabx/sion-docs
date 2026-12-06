@@ -2,7 +2,7 @@
 
 # 第二阶段：流式文本与工具历史
 
-T10 已完成本地分片验收（`f16eb59`），当前推进 [T11：约定调用方如何消费、结束和关闭对话流](T11-chat-stream-contract.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
+T10（`f16eb59`）、T11（`e8d8907`）已完成本地契约验收，当前推进 [T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
 
 ## T10：从字节流读出完整 SSE 帧
 
@@ -24,7 +24,7 @@ T10 已完成本地分片验收（`f16eb59`），当前推进 [T11：约定调�
 
 ## T11：约定调用方如何消费、结束和关闭对话流
 
-> 细化实施卡：[T11：约定调用方如何消费、结束和关闭对话流](T11-chat-stream-contract.md)
+> 细化实施卡与验收记录：[T11：约定调用方如何消费、结束和关闭对话流](T11-chat-stream-contract.md)（已完成，`e8d8907`）
 
 **前置：T03、T05、T10。文件：ai/chat/event.go、stream.go；ai/api/chat.go。**
 
@@ -45,6 +45,8 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 **边界与对照：** 现在可以用内存帧和假的读取器验证契约；先不写模型原生事件转换。[Pi 统一流与事件](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/utils/event-stream.ts)提供行为参考；这里选择 Go 的单消费者拉取语义。
 
 ## T12：将 Chat Completions 文本流还原成完整结果
+
+> 细化实施卡：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)
 
 **前置：T09、T10、T11。文件：ai/api/openaichat/stream.go、response.go；ai/chat.go。**
 
