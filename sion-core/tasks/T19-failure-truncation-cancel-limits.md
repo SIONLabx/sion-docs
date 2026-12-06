@@ -192,14 +192,4 @@ if opts.timeout != nil {
   1. 包依赖红线：`go list -deps ./agent` 保持零导入 `ai` 入口包与任何 `ai/api/*` 协议实现。
   2. 选项契约与核心循环覆盖率：`go test -count=1 -race -coverprofile=... ./agent/` 下 `agent/options.go` 全部 7 个函数（`IntPtr`、`DurationPtr`、`cloneIntPtr`、`cloneDurationPtr`、`cloneRunOptions`、`validateRunOptions`、`resolveRunOptions`）以及 `extractToolCalls`、`checkAndRecordToolCallIDs`、`classifyContextError` 均为 **100.0%**，`runLoop` 语句覆盖率达 **89.2%**，16 个并发 goroutine 混合异常边界复用同一个 `*agent.Agent` 通过 `-race`。
   3. 完整跑通全部 5 项边界验收矩阵：未知工具、半截 JSON 参数、Schema 错误、`Handler` 普通业务错误及显式 `IsError: true` 均生成关联错误结果并受预算约束；请求前、流读取期间（含调用器忽略 `ctx` 竞态返回 `nil`）、两工具间隙、`Handler` 内部四处取消/超时全部立即停止并保留完整错误链（含 `Executor.Execute` 双重 `%w` 原因链）；真实 `*ai.Client` OpenAI SSE 下 `finish_reason: "length"` 携带合法 JSON 参数仍严格 0 次 `Handler` 执行，空壳 `length` 响应不污染 `Messages`，空/空白/重复 `ToolCall.ID` 及 `content_filter` / `unknown` 结束原因全部拦截为 `StopReasonInvalidModelOutput`；第 2 轮 SSE 流半截 `EOF` 零重试且完整保留第 1 轮 `LastResponse`、`ToolResults` 与第 2 轮残缺 `PartialResponse`；`MaxModelCalls`、`MaxToolCalls`、`Timeout`（含外部更早 `ctx` deadline 取早）各自独立触发时停止原因与计数完全一致。按约定清理临时单测后，`gofmt -l ai agent`、`go vet ./...` 与 `go test ./...` 全部通过。
-- **后续衔接**：进入 `T20：返回逐次用量，并正确汇总已知部分`；理解核对问题保留待完成。
-
-## 本次实现与验收记录（2026-12-06）
-
-- **代码提交**：`sion-core` 提交并推送为 `a9265b1`（`feat(agent): 完善超时、截断、取消与失败边界判定契约（T19）`）。
-- **涉及文件**：`agent/options.go`、`agent/agent.go`、`agent/loop.go`、`agent/executor.go`（同步更新 `README.md` 与 `AGENTS.md`）。
-- **验证证据**：
-  1. 包依赖红线：`go list -deps ./agent` 保持零导入 `ai` 入口包与任何 `ai/api/*` 协议实现。
-  2. 选项契约与核心循环覆盖率：`go test -count=1 -race -coverprofile=... ./agent/` 下 `agent/options.go` 全部 7 个函数（`IntPtr`、`DurationPtr`、`cloneIntPtr`、`cloneDurationPtr`、`cloneRunOptions`、`validateRunOptions`、`resolveRunOptions`）以及 `extractToolCalls`、`checkAndRecordToolCallIDs`、`classifyContextError` 均为 **100.0%**，`runLoop` 语句覆盖率达 **89.2%**，16 个并发 goroutine 混合异常边界复用同一个 `*agent.Agent` 通过 `-race`。
-  3. 完整跑通全部 5 项边界验收矩阵：未知工具、半截 JSON 参数、Schema 错误、`Handler` 普通业务错误及显式 `IsError: true` 均生成关联错误结果并受预算约束；请求前、流读取期间（含调用器忽略 `ctx` 竞态返回 `nil`）、两工具间隙、`Handler` 内部四处取消/超时全部立即停止并保留完整错误链（含 `Executor.Execute` 双重 `%w` 原因链）；真实 `*ai.Client` OpenAI SSE 下 `finish_reason: "length"` 携带合法 JSON 参数仍严格 0 次 `Handler` 执行，空壳 `length` 响应不污染 `Messages`，空/空白/重复 `ToolCall.ID` 及 `content_filter` / `unknown` 结束原因全部拦截为 `StopReasonInvalidModelOutput`；第 2 轮 SSE 流半截 `EOF` 零重试且完整保留第 1 轮 `LastResponse`、`ToolResults` 与第 2 轮残缺 `PartialResponse`；`MaxModelCalls`、`MaxToolCalls`、`Timeout`（含外部更早 `ctx` deadline 取早）各自独立触发时停止原因与计数完全一致。按约定清理临时单测后，`gofmt -l ai agent`、`go vet ./...` 与 `go test ./...` 全部通过。
-- **后续衔接**：进入 `T20：返回逐次用量，并正确汇总已知部分`；理解核对问题保留待完成。
+- **后续衔接**：进入 [T20：返回逐次用量，并正确汇总已知部分](T20-per-call-and-total-usage.md)；理解核对问题保留待完成。
