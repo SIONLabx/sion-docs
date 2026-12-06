@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，T08 `openaichat.Adapter` 单次 HTTP 调用、`context` 取消传递与 `Body` 关闭生命周期在 `b62ac32` 完成并跑通本地 `httptest` 与 `-race` 并发验收（`adapter.go` 语句覆盖率 100.0%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。下一项开发任务为第一阶段收官卡 T09 `ai.Client` 统一调用入口。[T08 验收记录](tasks/T08-openai-chat-adapter.md#本次实现与验收记录2026-12-06)
+2026-12-06，**第一阶段（T01—T09 + E01）收官里程碑达成**：T09 `ai.Client` 配置冻结校验、内置/自定义协议分派与统一对话入口在 `64787dd` 完成并跑通本地端到端与 `-race` 并发验收（`ai` 包语句覆盖率 96.9%），临时单测按用户要求在验证后删除并复跑全模块检查通过。下一项开发任务进入第二阶段 T10（SSE 帧解码器）。[T09 验收记录](tasks/T09-ai-client-chat.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，T08 `openaichat.Adapter` 单次 HTTP 调用、`context` 取消传递与 `Body` 关闭生命周期在 `b62ac32` 完成并跑通本地 `httptest` 与 `-race` 并发验收（`adapter.go` 语句覆盖率 100.0%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。[T08 验收记录](tasks/T08-openai-chat-adapter.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，T07 Chat Completions 完整响应解码、`usage` 降级诊断与非 2xx 错误还原在 `9c09a75` 完成并跑通本地 29 项验收子用例（`response.go` 语句覆盖率约 97.8%），理解核对待完成；临时单测按用户要求在验证后删除并复跑全模块检查通过。[T07 验收记录](tasks/T07-openai-chat-response.md#本次实现与验收记录2026-12-06)
 
@@ -53,7 +55,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · T09 通过 ai.Client 完成统一调用](tasks/01-first-chat.md#t09通过-aiclient-完成统一调用)
+- [下一项开发任务 · 第二阶段 T10 从字节流读出完整 SSE 帧](tasks/02-stream-tools.md#t10从字节流读出完整-sse-帧)
+- [第一阶段收官 · T09 通过 ai.Client 完成统一调用](tasks/T09-ai-client-chat.md#本次实现与验收记录2026-12-06)
 - [已完成 HTTP 调用与资源关闭验收的 T08 Adapter](tasks/T08-openai-chat-adapter.md#本次实现与验收记录2026-12-06)
 - [已完成响应解析验收的 T07 完整回答、usage 与错误还原](tasks/T07-openai-chat-response.md#本次实现与验收记录2026-12-06)
 - [已完成请求构造验收的 T06 文本请求转换](tasks/T06-openai-chat-request.md#本次实现与验收记录2026-12-06)
