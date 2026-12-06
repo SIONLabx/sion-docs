@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，第三阶段 T17 工具注册、`google/jsonschema-go v0.4.3` 失败闭合编译与执行前实参校验（`agent/tool.go`、`executor.go`、`agent.go`、`state.go`）在 `579a6c2` 完成。`RunInput.Request.Tools` 仍被拒绝，发给模型的声明由已注册工具派生；模型返回工具调用时仍是 `StopReasonToolCallsPending`，不自动执行。验收套件含 20 并发 `-race`，整包语句覆盖率 **71.6%**（本轮未重跑 T16 的取消与截断分支），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T18：完成顺序的模型 → 工具 → 模型循环](tasks/03-agent-runtime.md#t18完成顺序的模型--工具--模型循环)**。[T17 验收记录](tasks/T17-register-and-validate-tools.md#本次实现与验收记录2026-12-06)
+2026-12-06，第三阶段 T18 顺序“模型 → 工具 → 模型”循环、双独立预算预检（`MaxModelCalls` / `MaxToolCalls`）、重复调用 ID 防护与已完成工具结果收集（`agent/loop.go`、`options.go`、`result.go`、`state.go`、`executor.go`、`agent.go`）在 `6d02fa5` 完成并跑通真实 `*ai.Client` OpenAI SSE 分片流两轮联调与 20 并发 `-race` 验收（`runLoop` 语句覆盖率 **96.7%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T19：让失败、截断、取消和限制都有明确结果](tasks/03-agent-runtime.md#t19让失败截断取消和限制都有明确结果)**。[T18 验收记录](tasks/T18-sequential-tool-loop.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第三阶段 T17 工具注册、`google/jsonschema-go v0.4.3` 失败闭合编译与执行前实参校验（`agent/tool.go`、`executor.go`、`agent.go`、`state.go`）在 `579a6c2` 完成。`RunInput.Request.Tools` 仍被拒绝，发给模型的声明由已注册工具派生；模型返回工具调用时仍是 `StopReasonToolCallsPending`，不自动执行。验收套件含 20 并发 `-race`，整包语句覆盖率 **71.6%**（本轮未重跑 T16 的取消与截断分支），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T17 验收记录](tasks/T17-register-and-validate-tools.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，第三阶段首卡 T16 单轮 `agent.Agent`、最小 `ModelCaller` 接口、配置预算校验、双向全深拷贝状态隔离与 `StopReason` 判定（`agent/client.go`、`options.go`、`result.go`、`state.go`、`agent.go`）在 `3e0d654` 完成并跑通 `*ai.Client` 端到端与 20 并发 `-race` 验收（整包语句覆盖率 **98.0%**，21/24 函数达 100.0%，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T16 验收记录](tasks/T16-single-turn-agent.md#本次实现与验收记录2026-12-06)
 
@@ -71,7 +73,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · 第三阶段 T18 完成顺序的模型 → 工具 → 模型循环](tasks/03-agent-runtime.md#t18完成顺序的模型--工具--模型循环)
+- [下一项开发任务 · 第三阶段 T19 让失败、截断、取消和限制都有明确结果](tasks/03-agent-runtime.md#t19让失败截断取消和限制都有明确结果)
+- [已完成顺序工具循环与双预算控制验收的 T18](tasks/T18-sequential-tool-loop.md#本次实现与验收记录2026-12-06)
 - [已完成工具注册与参数校验验收的 T17](tasks/T17-register-and-validate-tools.md#本次实现与验收记录2026-12-06)
 - [第三阶段首卡已验收 · T16 先做一个只调用一次模型的 Agent](tasks/T16-single-turn-agent.md#本次实现与验收记录2026-12-06)
 - [第二阶段收官 · T15 拼接工具参数流，区分完整与截断](tasks/T15-stream-tool-arguments.md#本次实现与验收记录2026-12-06)
