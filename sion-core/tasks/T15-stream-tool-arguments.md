@@ -2,7 +2,7 @@
 
 # T15：拼接工具参数流，区分完整与截断
 
-状态：待开始。更新于 2026-12-06。前置任务：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（`cb2cf5e`）、[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)（`5fe6add`）。所属阶段：[第二阶段：流式文本与工具历史，T10—T15](02-stream-tools.md)（**本阶段收官任务**）。
+状态：功能验证已完成（`c6e5392`），理解核对待完成。更新于 2026-12-06。前置任务：[T12：将 Chat Completions 文本流还原成完整结果](T12-openai-chat-stream.md)（`cb2cf5e`）、[T14：完整表达一次工具调用及其结果历史](T14-tool-history.md)（`5fe6add`）。所属阶段：[第二阶段：流式文本与工具历史，T10—T15](02-stream-tools.md)（**本阶段收官任务，已完成**）。
 
 在 [T14](T14-tool-history.md) 中，`openaichat` 已经可以在流结束时汇总完整 `ToolCall` 并完成两轮手动历史闭环，但外部调用方在消费 `Client.StreamChat` 期间**尚看不到实时到达的工具调用开始与参数增量事件**，且当流中途断连只收到半截参数、或因 `finish_reason: "length"`（输出 token 耗尽）被截断时，还缺少供后续第三阶段 `agent` Runtime 直接依赖的**完整度与可执行性硬边界**。本卡补齐流式工具事件契约、交错参数拼接、跨分片转义/Unicode 保真、半截部分结果保留，以及响应级/调用级可执行状态判定，完成第二阶段收官。本次不主动生成 Go 源码。
 
@@ -257,3 +257,14 @@ data: [DONE]
 3. 流式事件 `chat.Event` 中的 `ContentIndex` 和 `ToolCallIndex` 分别代表什么下标？什么情况下这两个数字不相等？
 
 完成标准是 `ai/chat`、`ai/api/openaichat` 与 `ai` 端到端通过上述全部验收场景（含 `-race` 检查）。理解问题保留为学习核对，不预先标记掌握。
+
+## 本次实现与验收记录（2026-12-06）
+
+- **代码提交**：`sion-core` 提交并推送为 `c6e5392`（`feat(chat,openaichat): 实现工具参数增量事件、交错拼接与截断不可执行门禁（T15）`）。至此 **第二阶段（T10—T15）代码与验收全部收官**。
+- **涉及文件**：`ai/chat/event.go`、`ai/chat/content.go`、`ai/chat/response.go`、`ai/api/openaichat/messages.go`、`ai/api/openaichat/stream.go`（同步更新 `README.md` 与 `AGENTS.md`）。
+- **验证证据**：
+  1. 使用外部测试包 `package chat_test` 与 `package openaichat_test` 运行 `go test -race -coverpkg=./ai/chat,./ai/api/openaichat ./ai/chat ./ai/api/openaichat`：`(*ToolCall).HasValidArguments`、`(*ToolCall).IsExecutable`、`(*ToolCall).Validate`、`(*Response).CanExecuteToolCalls`、`bindToolCallID`、`applyToolCallDeltas` 语句覆盖率均达 **100.0%**，`build` 达 **88.2%**。
+  2. 验证交错多调用与两轮回放：前导文本 + 稀疏原生索引（`index: 0` 与 `index: 2`）+ 分帧补齐函数名 + 仅凭已知 `id` 路由分片 + 纯空格分片 `" "` + 大整数 `9007199254740993` 准确发射 `content_start` 与 `tool_call_delta`，汇总后 `Complete == true` 且可无缝拼入第二轮 `Client.Chat` 请求。
+  3. 验证跨帧转义与任意 TCP 分段：跨 SSE 帧拆开的 `\"`、`\\n`、`\t`、UTF-16 代理对 `\ud83d` + `\ude80`（`🚀`）与多字节中文在 `1, 2, 3, 5, 7, 13, 64` 字节分片读取下零损毁还原。
+  4. 验证中断半截保留与截断零执行硬门禁：无 `finish_reason` 直接 `EOF` 与底层 TCP 重置均在 `partialResp.Message` 中保留半截 `ToolCall`（`Complete == false`、`Arguments == nil`），误塞回下一轮 `Request.Messages` 会被 `Validate()` 拦截；在模拟 Runtime 调度器下，验证 `finish_reason="length"`（含参数碰巧为 `{}` 或 `{"city":"杭州"}`）、`content_filter`、损坏 JSON 与断流失败时 `handler` 执行次数严格为 `0`。按约定清理临时单测后复跑 `gofmt -l ai agent && go vet ./... && go test ./...` 全部通过。
+- **后续衔接**：进入第三阶段首卡 **[T16：先做一个只调用一次模型的 Agent](T16-single-turn-agent.md)**；理解核对问题保留待完成。

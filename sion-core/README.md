@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，第二阶段 T14 工具调用内容块、结果消息、两轮历史配对校验与 OpenAI Chat Completions 往返编解码（`ai/chat/content.go`、`message.go`、`request.go`、`stream.go`、`ai/api/openaichat/messages.go`、`response.go`、`stream.go`）在 `5fe6add` 完成并跑通大整数无损往返、前导文本与并行工具混合、非法参数保留与 10 类配对异常 `-race` 端到端验收，理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入第二阶段收官 **[T15：拼接工具参数流，区分完整与截断](tasks/T15-stream-tool-arguments.md)**。[T14 验收记录](tasks/T14-tool-history.md#本次实现与验收记录2026-12-06)
+2026-12-06，**第二阶段（T10—T15：流式文本与工具历史）收官里程碑达成**：T15 流式工具参数增量事件、多调用交错拼接、半截断流保留与截断不可执行门禁（`ai/chat/event.go`、`content.go`、`response.go`、`ai/api/openaichat/messages.go`、`stream.go`）在 `c6e5392` 完成并跑通交错分片、跨帧 UTF-16 代理对、半截 `EOF` 保留与 `length` 截断零执行 `-race` 验收（`IsExecutable`、`CanExecuteToolCalls`、`bindToolCallID`、`applyToolCallDeltas` 覆盖率均为 **100.0%**），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入第三阶段首卡 **[T16：先做一个只调用一次模型的 Agent](tasks/T16-single-turn-agent.md)**。[T15 验收记录](tasks/T15-stream-tool-arguments.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第二阶段 T14 工具调用内容块、结果消息、两轮历史配对校验与 OpenAI Chat Completions 往返编解码（`ai/chat/content.go`、`message.go`、`request.go`、`stream.go`、`ai/api/openaichat/messages.go`、`response.go`、`stream.go`）在 `5fe6add` 完成并跑通大整数无损往返、前导文本与并行工具混合、非法参数保留与 10 类配对异常 `-race` 端到端验收，理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T14 验收记录](tasks/T14-tool-history.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，第二阶段 T13 公共工具声明、`ToolChoice` 选择策略与 OpenAI Chat Completions 原生请求映射（`ai/chat/tool.go`、`options.go`、`request.go`、`ai/api/openaichat/tools.go`、`compat.go`、`request.go`）在 `3bef208` 完成并跑通 40+ 组 Schema 校验、6 格 `Strict` 兼容矩阵与 `-race` 端到端验收，理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T13 验收记录](tasks/T13-declare-tool.md#本次实现与验收记录2026-12-06)
 
@@ -65,7 +67,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · 第二阶段收官 T15 拼接工具参数流，区分完整与截断](tasks/T15-stream-tool-arguments.md)
+- [下一项开发任务 · 第三阶段首卡 T16 先做一个只调用一次模型的 Agent](tasks/T16-single-turn-agent.md)
+- [第二阶段收官 · T15 拼接工具参数流，区分完整与截断](tasks/T15-stream-tool-arguments.md#本次实现与验收记录2026-12-06)
 - [已完成两轮工具历史与配对校验验收的 T14 完整表达一次工具调用及其结果历史](tasks/T14-tool-history.md#本次实现与验收记录2026-12-06)
 - [已完成工具声明与选择策略验收的 T13 向模型声明一个工具](tasks/T13-declare-tool.md#本次实现与验收记录2026-12-06)
 - [已完成 SSE 文本流解析与结果汇总验收的 T12](tasks/T12-openai-chat-stream.md#本次实现与验收记录2026-12-06)

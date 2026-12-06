@@ -2,7 +2,7 @@
 
 # 第二阶段：流式文本与工具历史
 
-T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）、T13（`3bef208`）、T14（`5fe6add`）已完成本地契约验收，当前进入本阶段收官任务 [T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
+**第二阶段（T10—T15）已全部完成本地契约与端到端验收：** T10（`f16eb59`）、T11（`e8d8907`）、T12（`cb2cf5e`）、T13（`3bef208`）、T14（`5fe6add`）、T15（`c6e5392`）。下一阶段进入 [03：逐步实现 Agent Runtime](03-agent-runtime.md) 首卡 [T16：先做一个只调用一次模型的 Agent](T16-single-turn-agent.md)。先保持一个 Chat Completions 协议；字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
 
 ## T10：从字节流读出完整 SSE 帧
 
@@ -110,7 +110,7 @@ T05 已经固定 `api.Chat.Stream` 的参数，以及 `chat.Stream` 的 `Next`�
 
 ## T15：拼接工具参数流，区分完整与截断
 
-> 细化实施卡：[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)
+> 细化实施卡与验收记录：[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)（已完成，`c6e5392`）
 
 **前置：T12、T14。文件：ai/chat/event.go；ai/api/openaichat/stream.go。**
 
