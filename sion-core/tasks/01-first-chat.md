@@ -209,7 +209,9 @@ Auth 和 Headers 若同时设置同名认证 header，本期直接报告配置�
 
 ## T08：adapter 完成一次 HTTP 调用
 
-**状态：待开始。前置任务：T06、T07。用户可见目标：** 通过一个可注入 HTTP 客户端的 adapter 完成一次文本调用，并能正确取消和释放连接资源。
+> 细化实施卡：[T08：adapter 完成一次 HTTP 调用](T08-openai-chat-adapter.md)
+
+**状态：功能验证已完成（`b62ac32`），理解核对待完成。前置任务：T05、T06、T07。用户可见目标：** 通过一个可注入 HTTP 客户端的 adapter 完成一次文本调用，并能正确取消和释放连接资源。
 
 **实现位置：** [openaichat/adapter.go](../../../sion-core/ai/api/openaichat/adapter.go)、[adapter_test.go](../../../sion-core/ai/api/openaichat/adapter_test.go)。只有确有共享职责时才提取到 ai/internal/httpx，本期不强制使用空骨架文件。
 
