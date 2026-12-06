@@ -2,9 +2,11 @@
 
 # 第二阶段：流式文本与工具历史
 
-全部任务待开始。完成 T09 后进入本阶段；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
+T10 已完成本地分片验收（`f16eb59`），当前推进 [T11：约定调用方如何消费、结束和关闭对话流](T11-chat-stream-contract.md)；先保持一个 Chat Completions 协议。字段名是建议，语义是验收依据。每个任务都由你手写实现和测试。
 
 ## T10：从字节流读出完整 SSE 帧
+
+> 细化实施卡与验收记录：[T10：从字节流读出完整 SSE 帧](T10-sse-decoder.md)（已完成，`f16eb59`）
 
 **前置：T08。文件：ai/internal/sse/decoder.go。**
 
@@ -21,6 +23,8 @@
 **边界与对照：** 本模块不解析 JSON、不识别模型、usage 或终止标记。Pi 的统一事件流见 [event-stream.ts](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/utils/event-stream.ts)；它是统一事件契约的参考，不是要照搬的 Go SSE 解码器。
 
 ## T11：约定调用方如何消费、结束和关闭对话流
+
+> 细化实施卡：[T11：约定调用方如何消费、结束和关闭对话流](T11-chat-stream-contract.md)
 
 **前置：T03、T05、T10。文件：ai/chat/event.go、stream.go；ai/api/chat.go。**
 
