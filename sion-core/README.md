@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，第三阶段 T18 顺序“模型 → 工具 → 模型”循环、双独立预算预检（`MaxModelCalls` / `MaxToolCalls`）、重复调用 ID 防护与已完成工具结果收集（`agent/loop.go`、`options.go`、`result.go`、`state.go`、`executor.go`、`agent.go`）在 `6d02fa5` 完成并跑通真实 `*ai.Client` OpenAI SSE 分片流两轮联调与 20 并发 `-race` 验收（`runLoop` 语句覆盖率 **96.7%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T19：让失败、截断、取消和限制都有明确结果](tasks/03-agent-runtime.md#t19让失败截断取消和限制都有明确结果)**。[T18 验收记录](tasks/T18-sequential-tool-loop.md#本次实现与验收记录2026-12-06)
+2026-12-06，第三阶段 T19 失败分类矩阵、整体运行超时 `RunOptions.Timeout`（与外部 `ctx` deadline 自动取早）、流返回竞态取消复查、`FinishReasonLength` 空壳消息防护与 `Executor` 双重取消原因链（`agent/options.go`、`agent.go`、`loop.go`、`executor.go`）在 `a9265b1` 完成并跑通真实 `*ai.Client` OpenAI SSE 截断/中途断流/超时联调与 16 并发 `-race` 验收（`options.go` 全部 7 个函数覆盖率 **100.0%**，`runLoop` 语句覆盖率 **89.2%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T20：返回逐次用量，并正确汇总已知部分](tasks/03-agent-runtime.md#t20返回逐次用量并正确汇总已知部分)**。[T19 验收记录](tasks/T19-failure-truncation-cancel-limits.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第三阶段 T18 顺序“模型 → 工具 → 模型”循环、双独立预算预检（`MaxModelCalls` / `MaxToolCalls`）、重复调用 ID 防护与已完成工具结果收集（`agent/loop.go`、`options.go`、`result.go`、`state.go`、`executor.go`、`agent.go`）在 `6d02fa5` 完成并跑通真实 `*ai.Client` OpenAI SSE 分片流两轮联调与 20 并发 `-race` 验收（`runLoop` 语句覆盖率 **96.7%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T18 验收记录](tasks/T18-sequential-tool-loop.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，第三阶段 T17 工具注册、`google/jsonschema-go v0.4.3` 失败闭合编译与执行前实参校验（`agent/tool.go`、`executor.go`、`agent.go`、`state.go`）在 `579a6c2` 完成。`RunInput.Request.Tools` 仍被拒绝，发给模型的声明由已注册工具派生；模型返回工具调用时仍是 `StopReasonToolCallsPending`，不自动执行。验收套件含 20 并发 `-race`，整包语句覆盖率 **71.6%**（本轮未重跑 T16 的取消与截断分支），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T17 验收记录](tasks/T17-register-and-validate-tools.md#本次实现与验收记录2026-12-06)
 
@@ -73,7 +75,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · 第三阶段 T19 让失败、截断、取消和限制都有明确结果](tasks/03-agent-runtime.md#t19让失败截断取消和限制都有明确结果)
+- [下一项开发任务 · 第三阶段 T20 返回逐次用量，并正确汇总已知部分](tasks/03-agent-runtime.md#t20返回逐次用量并正确汇总已知部分)
+- [已完成失败/截断/取消/超时边界验收的 T19](tasks/T19-failure-truncation-cancel-limits.md#本次实现与验收记录2026-12-06)
 - [已完成顺序工具循环与双预算控制验收的 T18](tasks/T18-sequential-tool-loop.md#本次实现与验收记录2026-12-06)
 - [已完成工具注册与参数校验验收的 T17](tasks/T17-register-and-validate-tools.md#本次实现与验收记录2026-12-06)
 - [第三阶段首卡已验收 · T16 先做一个只调用一次模型的 Agent](tasks/T16-single-turn-agent.md#本次实现与验收记录2026-12-06)
