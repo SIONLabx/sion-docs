@@ -4,7 +4,7 @@
 
 这组任务把已能调用模型、表达工具历史的 SDK，扩展为由 SDK 调度工具并继续请求模型的运行时。用户手写实现；本文提供需求、候选字段、方案和验收条件，不提供 Go 实现。
 
-**当前状态：T20（`3bfac99`）已完成验收，下一项进入 T21（运行、回合与工具事件观察），T21～T22 待开始。** 完成一张卡后，应先说明设计选择并验证可观察行为，再推进下一张。`ai.Client` 仍表示一次模型调用；`agent.Agent` 才组织多次调用。只使用 `ai` 的应用不受 Runtime 影响。
+**当前状态：T21（`dc5f9d3`）已完成验收，当前推进第三阶段收官卡 [T22：接入模型流，并提供简单的上下文准备函数](T22-stream-model-and-prepare-context.md)。** 完成一张卡后，应先说明设计选择并验证可观察行为，再推进下一张。`ai.Client` 仍表示一次模型调用；`agent.Agent` 才组织多次调用。只使用 `ai` 的应用不受 Runtime 影响。
 
 下列字段名、默认值和失败策略都是可讨论的 sion-core 设计建议，尚未冻结，也不代表 Pi 的原有行为。开始实现时以已经写出的 `chat`、`usage` 契约为准，不重新定义另一套消息或用量结构。Pi 阅读基线统一为 `d5b3de22d0e24a3e9c38a9410d3329b099717283`。
 
@@ -204,7 +204,9 @@
 
 ## T21：让调用方观察运行、回合和工具事件
 
-**状态：待开始。前置：T20。**
+> 细化实施卡与验收记录：[T21：让调用方观察运行、回合和工具事件](T21-observe-run-turn-tool-events.md)（已完成，`dc5f9d3`）
+
+**状态：已完成（`dc5f9d3`），理解核对待完成。前置：T20。**
 
 **用户目标：** 我能展示 Agent 当前正在请求模型还是执行哪个工具，并将最终结果与整个运行过程关联起来。
 
@@ -239,6 +241,8 @@
 **Pi 对照：** [AgentEvent 事件类型](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/agent/src/types.ts#L516)、[循环中的回合结束和运行结束](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/agent/src/agent-loop.ts#L251)。事件命名、关联字段和同步 observer 是 sion-core 的候选接口；无需复刻 Pi 全部事件。
 
 ## T22：接入模型流，并提供简单的上下文准备函数
+
+> 细化实施卡：[T22：接入模型流，并提供简单的上下文准备函数](T22-stream-model-and-prepare-context.md)
 
 **状态：待开始。前置：T21，以及已有的 `chat.Stream` 生命周期与取消约定。**
 

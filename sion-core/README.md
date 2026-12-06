@@ -16,7 +16,9 @@
 
 ## 当前状态
 
-2026-12-06，第三阶段 T20 逐次模型用量记录 `CallUsages`、单槽累计快照替换、字段级已知小计 `KnownUsage` 与覆盖率 `UsageCoverage`、负数非致命降级与 `int64` 溢出保护以及工具内部显式用量隔离（`agent/result.go`、`tool.go`、`executor.go`、`state.go`、`loop.go`）在 `3bfac99` 完成并跑通真实 `*ai.Client` OpenAI SSE 多帧累计快照联调、中途断流部分用量保留与 20 并发 `-race` 验收（`state.go` 中 20 个核心用量与克隆函数覆盖率 **100.0%**，`finalizeModelCall` **96.2%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入 **[T21：让调用方观察运行、回合和工具事件](tasks/03-agent-runtime.md#t21让调用方观察运行回合和工具事件)**。[T20 验收记录](tasks/T20-per-call-and-total-usage.md#本次实现与验收记录2026-12-06)
+2026-12-06，第三阶段 T21 运行、回合与工具生命周期事件（`EventKind` / `Event`）、稳定 `RunID`、单调递增 `Sequence`、未知工具/Schema 校验失败零 `ToolStarted` 钩子边界与全载荷深拷贝同步 `Observer`（`agent/event.go`、`options.go`、`result.go`、`agent.go`、`executor.go`、`state.go`、`loop.go`）在 `dc5f9d3` 完成并跑通真实 `*ai.Client` OpenAI SSE 两轮联调、观察方原地恶意篡改防污染测试与 20 并发 `-race` 验收（`event.go` 全部 7 个克隆辅助函数覆盖率 **100.0%**，`options.go` **100.0%**，`runLoop` **95.1%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。下一项开发任务进入第三阶段收官卡 **[T22：接入模型流，并提供简单的上下文准备函数](tasks/T22-stream-model-and-prepare-context.md)**。[T21 验收记录](tasks/T21-observe-run-turn-tool-events.md#本次实现与验收记录2026-12-06)
+
+2026-12-06，第三阶段 T20 逐次模型用量记录 `CallUsages`、单槽累计快照替换、字段级已知小计 `KnownUsage` 与覆盖率 `UsageCoverage`、负数非致命降级与 `int64` 溢出保护以及工具内部显式用量隔离（`agent/result.go`、`tool.go`、`executor.go`、`state.go`、`loop.go`）在 `3bfac99` 完成并跑通真实 `*ai.Client` OpenAI SSE 多帧累计快照联调、中途断流部分用量保留与 20 并发 `-race` 验收（`state.go` 中 20 个核心用量与克隆函数覆盖率 **100.0%**，`finalizeModelCall` **96.2%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T20 验收记录](tasks/T20-per-call-and-total-usage.md#本次实现与验收记录2026-12-06)
 
 2026-12-06，第三阶段 T19 失败分类矩阵、整体运行超时 `RunOptions.Timeout`（与外部 `ctx` deadline 自动取早）、流返回竞态取消复查、`FinishReasonLength` 空壳消息防护与 `Executor` 双重取消原因链（`agent/options.go`、`agent.go`、`loop.go`、`executor.go`）在 `a9265b1` 完成并跑通真实 `*ai.Client` OpenAI SSE 截断/中途断流/超时联调与 16 并发 `-race` 验收（`options.go` 全部 7 个函数覆盖率 **100.0%**，`runLoop` 语句覆盖率 **89.2%**，`go list -deps ./agent` 零反向依赖），理解核对待完成；临时单测按约定在验证后移除并复跑全模块检查通过。[T19 验收记录](tasks/T19-failure-truncation-cancel-limits.md#本次实现与验收记录2026-12-06)
 
@@ -77,7 +79,8 @@ Pi 兼容说明已补齐推理等级映射、关闭行为、预算与回退规�
 ## 阅读入口
 
 - [逐个小需求完成 SDK：8 个阶段、47 个任务](tasks/README.md)
-- [下一项开发任务 · 第三阶段 T21 让调用方观察运行、回合和工具事件](tasks/03-agent-runtime.md#t21让调用方观察运行回合和工具事件)
+- [下一项开发任务 · 第三阶段收官 T22 接入模型流，并提供简单的上下文准备函数](tasks/T22-stream-model-and-prepare-context.md)
+- [已完成运行/回合/工具事件与同步 Observer 验收的 T21](tasks/T21-observe-run-turn-tool-events.md#本次实现与验收记录2026-12-06)
 - [已完成逐次与汇总用量及工具用量隔离验收的 T20](tasks/T20-per-call-and-total-usage.md#本次实现与验收记录2026-12-06)
 - [已完成失败/截断/取消/超时边界验收的 T19](tasks/T19-failure-truncation-cancel-limits.md#本次实现与验收记录2026-12-06)
 - [已完成顺序工具循环与双预算控制验收的 T18](tasks/T18-sequential-tool-loop.md#本次实现与验收记录2026-12-06)
