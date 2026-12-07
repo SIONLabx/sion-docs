@@ -2,7 +2,7 @@
 
 # 第四阶段：尽早用 Anthropic 验证公共契约
 
-当前状态：第三阶段已收官（T22 `1ed5d4d`），第四阶段首卡 **[T23：同一套文本请求可以走 Anthropic Messages](T23-anthropic-messages-text.md)** 已完成（`22eec0d`）；下一项推进 **T24：同一工具与 Agent 循环可以走 Messages**。先实现 Messages 的本地协议行为；使用它的真实入口可以是第三方网关，不要求先接入 Anthropic 官方账号。兼容格式与具体模型能力分别验证。
+当前状态：第三阶段已收官（T22 `1ed5d4d`），第四阶段首卡 **[T23：同一套文本请求可以走 Anthropic Messages](T23-anthropic-messages-text.md)** 已完成（`22eec0d`）；当前推进 **[T24：同一工具与 Agent 循环可以走 Messages](T24-anthropic-messages-tools.md)**。先实现 Messages 的本地协议行为；使用它的真实入口可以是第三方网关，不要求先接入 Anthropic 官方账号。兼容格式与具体模型能力分别验证。
 
 ## T23：同一套文本请求可以走 Anthropic Messages
 
@@ -25,6 +25,8 @@
 **对照：** [Messages 请求样本](../protocol-request-examples.md)、[Pi 请求构造](https://github.com/earendil-works/pi/blob/d5b3de22d0e24a3e9c38a9410d3329b099717283/packages/ai/src/api/anthropic-messages.ts#L1155)。
 
 ## T24：同一工具与 Agent 循环可以走 Messages
+
+> 细化实施卡：[T24：同一工具与 Agent 循环可以走 Messages](T24-anthropic-messages-tools.md)
 
 **前置：T14、T18、T23。文件：ai/api/anthropic/tools.go、messages.go、response.go。**
 
