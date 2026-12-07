@@ -27,18 +27,19 @@
 ## 对照 Pi 与 DeepSeek Harness 是怎么设计的
 
 ### 1. Pi 的设计与实现（版本 `d5b3de22d0e24a3e9c38a9410d3329b099717283`）
-- **`transformContext` 与流式事件转发**（`references/pi/packages/agent/src/agent-loop.ts:390-479`、`packages/agent/src/types.ts:516-539`、`packages/ai/src/utils/event-stream.ts:26-134`）：
-  - 在 `streamAssistantResponse`（`agent-loop.ts:398-405`）中，每次向模型发请求前先调用 `messages = await config.transformContext(messages, signal)` 再经 `convertToLlm` 转换，而外层 `currentContext.messages` 仍保留原始完整会话记录，不会因为单次请求裁剪而丢失原始历史。
-  - 在 `for await (const event of response)`（`agent-loop.ts:424-468`）中，流式增量通过 `message_update`（内嵌 `assistantMessageEvent`）实时转发给订阅者；直到流到达 `done` / `error` 并取得 `finalMessage` 返回给外层 `runLoop`（`251-280` 行）后，才会进入工具批次检查与执行。
+- **`transformContext` 与流式事件转发**（`references/pi/packages/agent/src/agent-loop.ts:390-479`、`packages/agent/src/types.ts:225-242, 516-539`、`packages/ai/src/utils/event-stream.ts:26-134`）：
+  - 在 `streamAssistantResponse`（`agent-loop.ts:398-405`）中，每次向模型发请求前先读取 `let messages = context.messages`，若配置了 `transformContext` 则调用 `messages = await config.transformContext(messages, signal)` 再经 `convertToLlm(messages)` 转换；外层 `context.messages` 本身不被裁剪覆盖，因此原始完整会话记录得以保留。
+  - 在 `for await (const event of response)`（`agent-loop.ts:424-468`）中，流式增量通过 `message_update`（内嵌 `assistantMessageEvent`）实时转发给订阅者；直到流到达 `done` / `error` 并通过 `response.result()`（`event-stream.ts:86-88`）取得 `finalMessage` 返回给外层 `runLoop`（`agent-loop.ts:251-280`）后，才会进入工具批次检查与执行。
 - **Pi 行为与 sion-core T22 的明确差异**：
-  - Pi 的模型调用入口只有流函数 `StreamFn`，且在流消费期间把可变 `partialMessage` 临时塞进 `context.messages` 末尾再原地替换；**sion-core 同时保留极简非流式 `ModelCaller` 与可选扩展 `StreamModelCaller`（`*ai.Client.StreamChat` 原生满足），流消费期间绝不把未完成消息塞进 `state.messages`，并按 Go 的资源所有权契约显式 `Close()` 单消费者拉取流 `chat.Stream`**。
+  - **可选流接口 vs 强制单一流函数**：Pi 的模型调用入口只有异步流函数 `StreamFn`，且在流消费期间把可变 `partialMessage` 临时 `push` 进 `context.messages` 末尾再原地替换（`agent-loop.ts:428-460`）；**sion-core 同时保留极简非流式 `ModelCaller` 与可选扩展 `StreamModelCaller`（`*ai.Client.StreamChat` 原生满足），流消费期间绝不把半成品消息塞进 `state.messages`，并按 Go 的资源所有权契约显式 `Close()` 单消费者拉取流 `chat.Stream`**。
+  - **上下文准备异常与配对校验**：Pi 在 `types.ts:203-205, 231-233` 中要求 `transformContext`“不得抛错（Throwing interrupts the low-level agent loop without producing a normal event sequence）”，且不在循环内校验裁剪后工具配对是否完整；**sion-core 的 `ContextPreparer` 显式返回 `([]chat.Message, error)`，一旦报错或经 `callReq.Validate()` 检出孤立 `RoleTool` / 悬空 `tool_call`，会在 `modelCallCount++` 与 `TurnStarted` 之前拦截，并正常发出闭合的 `RunEnded(StopReasonContextPreparationError)`**。
 
 ### 2. DeepSeek Harness 的设计与实现
-- **尝试级流帧转发、单槽组装与请求前上下文准备**（`references/deepseek-harness/packages/core/agent-loop/src/assistant-stream.ts:18-140`、`packages/core/agent-loop/src/agent.ts:436-578`）：
-  - `AssistantStreamAttempt.push`（`assistant-stream.ts:60-71`）一边把每个 `StreamChunk` 喂给 `BlockAssembler` 组装最终块与最新 `usage`，一边实时向外部监听器同步发射瞬态 `frame`；只有整个流正常结算为 `assistant/message` 且非 `max-tokens` 后，`ReactLoopAgent.step`（`agent.ts:579-586`）才提取 `tool-call` 块送入工具执行器。
-  - 请求发送前（`agent.ts:437-470`），每一步都会先调用 `prepareRequest(turn, step, selection, signal)` 并检查 `signal.throwIfAborted()`，若准备阶段取消或报错则根本不会打开底层 LLM 流。
+- **尝试级流帧转发、单槽组装与表面投影隔离**（`references/deepseek-harness/packages/core/agent-loop/src/assistant-stream.ts:18-140`、`packages/core/agent-loop/src/agent.ts:436-586, 721-735`、`packages/core/session/src/surface.ts:1-46, 455`、`packages/llm/llm/src/index.ts:62-76`）：
+  - `AssistantStreamAttempt.push`（`assistant-stream.ts:60-71`）一边把每个 `StreamChunk` 喂给 `BlockAssembler` 组装最终内容块与覆盖式最新 `usage`（`126-128` 行），一边同步向外部发射瞬态 `agent/assistant-stream` 帧；只有整个流正常结算为 `assistant/message` 且非 `max-tokens` 后，`ReactLoopAgent.step`（`agent.ts:577-586`）才提取 `tool-call` 块送入工具执行器。
+  - 请求发送前，`ReactLoopAgent.step`（`agent.ts:437-472`）先调用 `prepareRequest(turn, step, selection, signal)` 并多次执行 `signal.throwIfAborted()`，若准备阶段取消或报错则根本不会打开底层 `llm.stream(request)`；而在历史管理上，追加式 `Session` 事件日志始终作为不可变事实源，每次请求通过 `surface.ts` 派生只读冻结的 `boundaryMessages = session.deriveMessages()`（`agent.ts:721-735`），且 `surface.ts:455` 严格校验工具结果改写边界，禁止破坏配对结构。
 - **DeepSeek Harness 行为与 sion-core T22 的差异**：
-  - DeepSeek Harness 的上下文裁剪依赖复杂的持久化 `Session` 表面投影（`surfaceOp` / compaction 插件）；**sion-core 首版只提供一个干净的普通函数钩子 `ContextPreparer func(ctx context.Context, view ContextView) ([]chat.Message, error)`，策略逻辑完全交由应用编写，Runtime 专注于调用时机、输入深拷贝隔离与输出配对合法性门禁**。
+  - DeepSeek Harness 的上下文裁剪耦合在持久化 `Session` 事件日志与 `SessionMessageProjection`（`surfaceOp` / compaction 插件）之上；**sion-core 首版不引入持久化会话或插件投影层，只提供一个无状态的普通同步函数钩子 `ContextPreparer func(ctx context.Context, view ContextView) ([]chat.Message, error)`，策略完全交由应用编写，Runtime 专注于调用时机、输入全深拷贝隔离与输出配对合法性门禁**。
 
 ---
 
@@ -104,8 +105,8 @@ type ContextPreparer func(ctx context.Context, view ContextView) ([]chat.Message
 
 ### 3. `EventModel` 与 `StopReasonContextPreparationError`（`agent/event.go`、`agent/result.go`）
 - 在 `agent/event.go` 中：
-  - 新增常量：`EventModel EventKind = "model_event"`（在 `turn_started` 与 `turn_ended` 之间按底层流真实顺序发出）；
-  - 在 `Event` 上新增字段：`ModelEvent *chat.Event`（`json:"model_event,omitempty"`），并在 `cloneEvent` 中深拷贝 `ModelEvent` 及其内部的 `Usage` 指针与 `Raw` 字节。
+  - 新增常量：`EventModel EventKind = "model_event"`（在 `turn_started` 与 `turn_ended` 之间按底层流真实顺序发出，同时携带 `RunID`、`Sequence`、`TurnIndex`、`Provider`、`Model`）；
+  - 在 `Event` 上新增字段：`ModelEvent *chat.Event`（`json:"model_event,omitempty"`），并在 `cloneEvent` 中通过 `cloneChatEventPtr` 深拷贝 `ModelEvent` 及其内部的 `Usage`（含 `Usage.Raw` 字节切片）。
 - 在 `agent/result.go` 中：
   - 新增常量：`StopReasonContextPreparationError StopReason = "context_preparation_error"`。
 
@@ -132,7 +133,7 @@ type ContextPreparer func(ctx context.Context, view ContextView) ([]chat.Message
 1. 打开流：`stream, err := streamCaller.StreamChat(ctx, callReq)`：
    - 若 `stream != nil`，**无条件 `defer stream.Close()`** 兜底，确保任何提前退出或 panic 都不会泄漏底层连接；
    - 若 `err != nil`，直接返回 `chat.Response{}, err`；
-   - 若 `stream == nil`（防御异常自定义实现），返回 `KindDecode` / `KindTransport` 错误。
+   - 若 `stream == nil`（防御异常自定义实现），返回 `*aierr.Error(KindTransport)` 错误。
 2. 循环消费增量：`for stream.Next()`：
    - 读取 `chatEv := stream.Event()`；
    - 若 `chatEv.Kind == chat.EventUsage && chatEv.Usage != nil`：调用 `state.updateModelCallUsage(modelCallIdx, chatEv.Usage, nil)` 更新当次请求的单槽位用量（与 T20 完全一致，绝不累加同一流内的多次快照）；
