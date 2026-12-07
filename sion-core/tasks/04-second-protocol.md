@@ -2,7 +2,7 @@
 
 # 第四阶段：尽早用 Anthropic 验证公共契约
 
-当前状态：第三阶段已收官（T22 `1ed5d4d`），本阶段任务待开始；当前推进 **[T23：同一套文本请求可以走 Anthropic Messages](T23-anthropic-messages-text.md)**。先实现 Messages 的本地协议行为；使用它的真实入口可以是第三方网关，不要求先接入 Anthropic 官方账号。兼容格式与具体模型能力分别验证。
+当前状态：第三阶段已收官（T22 `1ed5d4d`），第四阶段首卡 **[T23：同一套文本请求可以走 Anthropic Messages](T23-anthropic-messages-text.md)** 已完成（`22eec0d`）；下一项推进 **T24：同一工具与 Agent 循环可以走 Messages**。先实现 Messages 的本地协议行为；使用它的真实入口可以是第三方网关，不要求先接入 Anthropic 官方账号。兼容格式与具体模型能力分别验证。
 
 ## T23：同一套文本请求可以走 Anthropic Messages
 

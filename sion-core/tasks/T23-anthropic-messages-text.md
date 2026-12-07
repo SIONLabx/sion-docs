@@ -2,7 +2,7 @@
 
 # T23：同一套文本请求可以走 Anthropic Messages
 
-状态：待开始。更新于 2026-12-07。前置任务：[T02：保留模型返回的用量，区分缺失与零](T02-usage.md)（`21a7df5`）、[T09：通过 ai.Client 完成统一调用](T09-ai-client-chat.md)（`64787dd`）、[T22：接入模型流，并提供简单的上下文准备函数](T22-stream-model-and-prepare-context.md)（`1ed5d4d`）。所属阶段：[第四阶段：尽早用 Anthropic 验证公共契约，T23—T25](04-second-protocol.md)。
+状态：已完成（`22eec0d`，理解核对待完成）。更新于 2026-12-07。前置任务：[T02：保留模型返回的用量，区分缺失与零](T02-usage.md)（`21a7df5`）、[T09：通过 ai.Client 完成统一调用](T09-ai-client-chat.md)（`64787dd`）、[T22：接入模型流，并提供简单的上下文准备函数](T22-stream-model-and-prepare-context.md)（`1ed5d4d`）。所属阶段：[第四阶段：尽早用 Anthropic 验证公共契约，T23—T25](04-second-protocol.md)。
 
 前三个阶段（`T01—T22 + E01`）一直在单一协议 `openai-chat` 上演进。如果只接一种协议，很容易把 OpenAI 的原生习惯（比如 `system` 放在 `messages` 数组里、`max_tokens` 可省略、`prompt_tokens` 天然包含缓存命中）误当成“公共契约本来就该长这样”。
 
@@ -206,3 +206,20 @@ type Options struct {
 3. 为什么对于对话中途出现的 `RoleSystem` 消息，本卡选择明确返回 `aierr.KindUnsupported`，而不是像提取开头 `RoleSystem` 那样顺手把它拼接到顶层 `"system"` 字符串末尾，或者静默改成 `"user"` 消息发出去？
 
 完成标准是在 `ai/api/anthropic` 与 `ai` 门面下通过本地 `httptest` 跑通上述全部验收场景（含请求体快照核对、`Body.Close()` 验证、`-race` 并发检查及包依赖方向检查）。理解问题保留为学习核对，不预先标记掌握。
+
+---
+
+## 本次实现与验收记录（2026-12-07）
+
+- **代码提交**：`sion-core` 提交 `22eec0d`（`feat(anthropic): 落地 Anthropic Messages 文本协议适配与内置注册（T23）`）。
+- **实现文件**：
+  - `ai/provider/provider.go`：新增 `ProtocolAnthropicMessages Protocol = "anthropic-messages"`；
+  - `ai/api/anthropic/compat.go`：定义 `DefaultAnthropicVersion = "2026-10-21"`、`Options{DefaultMaxTokens, Version}`、`IntPtr` / `StringPtr` 及版本头与输出上限解析辅助函数；
+  - `ai/api/anthropic/messages.go`：提取前置一条或多条 `RoleSystem` 纯文本消息为顶层 `system`（单块字符串、多块 `[]wireTextBlock`），拦截中途 `RoleSystem`（`KindUnsupported`），校验会话消息非空、首条为 `user` 且严格 `user`/`assistant` 交替（`KindValidation`），并对本阶段未开放的 `RoleTool` / `ContentToolCall` 返回 `KindUnsupported`；
+  - `ai/api/anthropic/request.go`：校验目标操作/协议/Endpoint 与模型一致性，在发请求前强制校验 `DefaultMaxTokens > 0`（缺失或非正数报 `KindValidation`，零网络请求），按 `target.Headers > Options.Version > DefaultAnthropicVersion` 注入 `Anthropic-Version`（空串抑制发送）；
+  - `ai/api/anthropic/response.go`：解码完整 JSON 响应与非 2xx / HTTP 200 `type:"error"` 错误信封，提取 `Request-Id` 与 `error.type`，映射 `stop_reason`（`end_turn`/`stop_sequence`/`pause_turn` → `stop`，`max_tokens` → `length`，`refusal`/`sensitive` → `content_filter`），严格按 T02 口径将 `InputTokens` 换算为 `input_tokens + valueOrZero(CacheReadTokens) + valueOrZero(CacheWriteTokens)`（`TotalTokens` 在上游未报告时保持 `nil`，负数计数降级为 `Diagnostics`）；
+  - `ai/api/anthropic/adapter.go` 与 `ai/builtins.go`：基于 `chat.NewStream` 单次响应桥接完成 `Stream` 与 `Body.Close()` 幂等生命周期，并在 `builtinChatAdapters` 中注册 `ProtocolAnthropicMessages`。
+- **验收与覆盖率结果**：
+  - 跑通 4 大核心验收场景、边界矩阵、20 并发 `-race` 及双协议（`openai-chat` + `anthropic-messages`）同一套 `chat.Request` 与 `agent.Agent.Run` 零改动切换验证；
+  - `ai/api/anthropic` 整包语句覆盖率 **88.0%**，其中 `compat.go` 全函数、`parseUsagePayload`、`mapStopReason`、`parseHTTPError`、`extractUpstreamCode`、`NewAdapterWithOptions` 均为 **100.0%**，`parseHTTPResponse` **94.7%**，`buildWireRequest` **92.6%**；
+  - `go list -deps ./ai/api/anthropic` 确认仅依赖 `ai/aierr`、`ai/api`、`ai/chat`、`ai/provider`、`ai/usage`，`agent` 包零修改、零反向依赖；临时单测已按约定在验证通过后移除并复跑全模块检查通过。
