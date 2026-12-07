@@ -2,7 +2,7 @@
 
 # T22：接入模型流，并提供简单的上下文准备函数
 
-状态：待开始。更新于 2026-12-06。前置任务：[T11：定义对话流事件、结果汇总和关闭规则](T11-chat-stream-contract.md)（`e8d8907`）、[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)（`c6e5392`）、[T21：让调用方观察运行、回合和工具事件](T21-observe-run-turn-tool-events.md)（`dc5f9d3`）。所属阶段：[第三阶段：逐步实现 Agent Runtime，T16—T22（阶段收官）](03-agent-runtime.md)。
+状态：已完成（`1ed5d4d`），理解核对待完成。更新于 2026-12-07。前置任务：[T11：定义对话流事件、结果汇总和关闭规则](T11-chat-stream-contract.md)（`e8d8907`）、[T15：拼接工具参数流，区分完整与截断](T15-stream-tool-arguments.md)（`c6e5392`）、[T21：让调用方观察运行、回合和工具事件](T21-observe-run-turn-tool-events.md)（`dc5f9d3`）。所属阶段：[第三阶段：逐步实现 Agent Runtime，T16—T22（阶段收官）](03-agent-runtime.md)。
 
 在 [T21](T21-observe-run-turn-tool-events.md) 中，调用方已经可以通过同步 `Observer` 观察运行、回合与工具的开始和结束，但还差第三阶段收官的最后两块拼图：
 1. **模型生成过程仍是整块等待**：`Agent.Run` 目前只调非流式 `ModelCaller.Chat`，调用方在长文本或长工具参数生成期间看不到实时的文本增量或工具参数增量；
@@ -168,3 +168,16 @@ type ContextPreparer func(ctx context.Context, view ContextView) ([]chat.Message
 3. 为什么 `PrepareContext` 返回裁剪后的消息列表只能赋给当次请求的 `callReq.Messages`，而绝对不能覆盖 `state.messages`？如果直接覆盖 `state.messages`，对审计回放、后续轮次裁剪基准以及 `RunResult.Messages` 会造成什么后果？
 
 完成标准是 `agent` 包在脚本化流调用器与真实 `*ai.Client`（配 `httptest` OpenAI SSE 流）下完整跑通上述 5 项验收场景（含 `Stream.Close()` 计数验证、`-race` 并发检查与包依赖方向检查），圆满完成第三阶段 `T16—T22` 全部目标。理解问题保留为学习核对，不预先标记掌握。
+
+---
+
+## 本次实现与验收记录（2026-12-07）
+
+- **代码提交**：`1ed5d4d`（`feat(agent): 接入可选模型流与请求前上下文准备函数（T22）`），涉及 `agent/client.go`、`options.go`、`event.go`、`result.go`、`agent.go`、`state.go`、`loop.go`。
+- **核心设计落地**：
+  1. 可选扩展接口 `StreamModelCaller`（`*ai.Client` 天然满足）与 `RunOptions.StreamModel *bool` / `BoolPtr`；显式开启但调用器不支持时在发任何事件前返回 `KindUnsupported`（零事件、`ModelCallCount == 0`）；
+  2. `EventModel` 包装深拷贝 `chat.Event`；`consumeModelStream` 在 `turn_started` 与 `turn_ended` 之间转发增量，流内 `EventUsage` 走单槽 `updateModelCallUsage`，`defer` + 显式 `Close()` 保证资源释放，流结束并通过终态校验前 `Handler` 零执行；
+  3. `ContextView` / `ContextPreparer` / `StopReasonContextPreparationError`：每次实际模型请求前调用准备函数，输出只赋给当次 `callReq.Messages`，`RunState.Messages` 保留完整原始历史；非法配对或准备失败不增加 `ModelCallCount`。
+- **验收覆盖**：
+  - 跑通全部 5 大验收场景（流增量可见且工具零提前执行、流/非流结果与 `Usage` 等价、中断/EOF 关闭流并保留部分结果、`PrepareContext` 历史隔离与孤立工具拦截、不支持流/准备报错/取消均明确停止）；
+  - 真实 `*ai.Client` + `httptest` OpenAI SSE 两轮联调通过；`consumeModelStream` 语句覆盖率 **84.2%**，`buildContextView` / `BoolPtr` / `cloneChatEventPtr` / `cloneEvent` **100.0%**；20 并发 `-race` 通过；`go list -deps ./agent` 零反向依赖 `ai` 入口包；临时单测按约定在验证后移除并复跑全模块检查通过。
